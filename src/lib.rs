@@ -1,12 +1,14 @@
 //! Rust batches for policy training. The environment, legality and all game
 //! transitions come from the pinned Jackdaw library.
 #![forbid(unsafe_code)]
+mod commerce;
 mod context;
 mod lineup;
 mod moves;
 mod play;
 mod project;
 mod rank;
+mod signals;
 
 use jackdaw_core::card::{Card, Facing};
 use jackdaw_core::run::RunSpec;
@@ -23,9 +25,9 @@ use rayon::prelude::*;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const META: usize = 8;
-const STATE: usize = 704;
+const STATE: usize = 736;
 const OPTIONS: usize = 24;
-const WIDTH: usize = 64;
+const WIDTH: usize = 80;
 const ROW: usize = META + STATE + OPTIONS * WIDTH;
 
 fn spec(seed: &str) -> RunSpec {

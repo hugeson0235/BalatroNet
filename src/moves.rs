@@ -290,6 +290,8 @@ pub fn encode(
     }
     crate::context::enrich(gs, state, &mut choices, &table);
     crate::project::enrich(gs, state, &mut choices, &table);
+    crate::commerce::enrich(gs, state, &mut choices, &table);
+    crate::signals::enrich(gs, state, &mut choices, &table);
     if choices.len() > OPTIONS {
         choices.sort_by(|a, b| b.x[4].total_cmp(&a.x[4]));
         choices.truncate(OPTIONS);

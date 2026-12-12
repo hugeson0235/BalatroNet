@@ -27,7 +27,7 @@ fn planet(key: &str) -> Option<HandType> {
     })
 }
 
-fn interest(gs: &GameState, dollars: f64) -> f32 {
+pub(super) fn interest(gs: &GameState, dollars: f64) -> f32 {
     (dollars.max(0.).min(gs.interest_cap) / 5.).floor() as f32 * gs.interest_amount as f32
 }
 
@@ -97,7 +97,7 @@ fn joker(gs: &GameState, c: &Card) -> [f32; 5] {
     ]
 }
 
-fn projected_cash(gs: &GameState, a: FactoredAction, c: Option<&Card>) -> f64 {
+pub(super) fn projected_cash(gs: &GameState, a: FactoredAction, c: Option<&Card>) -> f64 {
     let amount = c.map_or(0., |item| item.cost);
     gs.dollars
         + match a.action_type {

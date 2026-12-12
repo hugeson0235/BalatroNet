@@ -304,6 +304,36 @@ def test_average_preserves_lineage_and_uses_shared_training_steps(tmp_path):
         average([a, b], dst)
 
 
+def test_v3_transfer_preserves_actor_and_both_critics(tmp_path):
+    torch.manual_seed(223)
+    model = Policy().eval()
+    with torch.no_grad():
+        model.score[-1].weight.uniform_(-0.1, 0.1)
+        model.value[-1].weight.uniform_(-0.1, 0.1)
+        model.state[0].weight[:, 912:] = 0.0
+        model.key.weight[:, 112:] = 0.0
+    path = tmp_path / "old.npz"
+    save_policy(model, path, 256)
+    with np.load(path, allow_pickle=False) as data:
+        arrays = dict(data)
+    meta = json.loads(str(arrays["_metadata"]))
+    meta.update(format=3, features=2240)
+    arrays["_metadata"] = json.dumps(meta)
+    arrays["state.0.weight"] = arrays["state.0.weight"][:, :912]
+    arrays["key.weight"] = arrays["key.weight"][:, :112]
+    np.savez(path, **arrays)
+    with pytest.raises(ValueError, match="Incompatible"):
+        load_policy(path)
+    new, _ = load_policy(path, upgrade=True)
+    sim = Batch(list(range(219, 258)))
+    x = torch.from_numpy(unpack(sim.step([0] * 39))[:, META:])
+    torch.testing.assert_close(model(x, dual=True), new(x, dual=True), atol=0, rtol=0)
+    arrays["key.weight"] = arrays["key.weight"][:, :111]
+    np.savez(path, **arrays)
+    with pytest.raises(ValueError, match="legacy input"):
+        load_policy(path, upgrade=True)
+
+
 def test_colab_replay_matches_saved_log_score_bits():
     # A short lane from a Tesla T4 snapshot. The trainer hashes observations
     # byte for byte. A one-bit log1pf change between glibc 2.39 and 2.41

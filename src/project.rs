@@ -225,7 +225,7 @@ pub fn enrich(gs: &GameState, state: &mut [f32], choices: &mut [Choice], table: 
     }
     for choice in choices.iter_mut() {
         let a = table[choice.slot];
-        let x = choice.x.last_chunk_mut::<16>().unwrap();
+        let x = &mut choice.x[48..64];
         if a.action_type == T::NextRound {
             x[14] = exit_adjustment(rr.ante, gs.dollars);
         }
@@ -299,7 +299,7 @@ pub fn enrich(gs: &GameState, state: &mut [f32], choices: &mut [Choice], table: 
         x[15] = alternative.map_or(0., |j| (j.center.0 + 1) as f32);
     }
     for choice in choices.iter_mut() {
-        let x = choice.x.last_chunk_mut::<16>().unwrap();
+        let x = &mut choice.x[48..64];
         x[13] = x[2] - best_gain;
     }
 

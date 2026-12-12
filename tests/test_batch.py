@@ -85,6 +85,31 @@ def test_initial_policy_uses_the_prior_and_masks_padding():
     assert torch.isfinite(lp).all()
 
 
+def test_training_only_scores_legal_moves_and_preserves_gradients():
+    torch.manual_seed(53)
+    batch = Batch([32, 51, 99, 8])
+    x = torch.from_numpy(unpack(batch.step([0] * 4))[:, META:])
+    model = Policy()
+    with torch.no_grad():
+        model.score[-1].weight.normal_(std=0.1)
+        model.value[-1].weight.normal_(std=0.1)
+        expected = model(x, dual=True)
+
+    counts = []
+    hook = model.key.register_forward_pre_hook(
+        lambda _, inputs: counts.append(inputs[0].numel() // inputs[0].size(-1))
+    )
+    logits, values = model(x, dual=True)
+    hook.remove()
+    torch.testing.assert_close((logits, values), expected)
+    legal = split(x)[1][:, :, 0] > 0
+    (logits[legal].square().mean() + values.square().mean()).backward()
+    for layer in (model.state[0], model.value[-1], model.query, model.key):
+        assert torch.isfinite(layer.weight.grad).all()
+        assert layer.weight.grad.abs().sum() > 0
+    assert counts == [legal.sum().item()]
+
+
 def test_fixed_seed_evaluation_and_caps():
     seeds = [517, 71, 12, 8, 39, 71, 21]
     rules = evaluate(None, seeds, threads=1, batch=4)
