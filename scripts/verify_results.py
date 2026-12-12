@@ -9,9 +9,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from barlatro._native import ACTION_VERSION
 from barlatro.checkpoint import read_manifest
 from barlatro.evaluate import paired_gain, summarize, win_interval
 from barlatro.policy import load_policy
+from barlatro.replay import load_actions
 from barlatro.train import Trainer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -244,6 +246,9 @@ def check_evaluation(path, digest, meta):
         if "breakdown" in record:
             check_breakdown(record["breakdown"][agent], scores)
         rows[agent] = scores
+    if "action_log" in record:
+        require(record["action_log"]["action_version"] == ACTION_VERSION, "Action version mismatch")
+        load_actions(path.parent, record)
     delta = rows["ppo"] - rows["rules"]
     compare(record["paired_blind_gain"], paired_gain(delta[:, 1]), "Paired blinds")
     compare(record["paired_win_rate_gain"], paired_gain(delta[:, 3]), "Paired wins")

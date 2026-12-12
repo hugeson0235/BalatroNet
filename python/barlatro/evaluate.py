@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from ._native import ACTIONS, META, OPTIONS, STATE, WIDTH, Batch
+from ._native import ACTION_VERSION, ACTIONS, META, OPTIONS, STATE, WIDTH, Batch
 from .policy import Policy, load_policy, prior, unpack
 
 
@@ -64,8 +64,12 @@ def evaluate(
     batch: int = 128,
     max_steps: int = 2000,
     breakdown: Breakdown | None = None,
+    actions: list[np.ndarray] | None = None,
 ) -> np.ndarray:
-    """Return [seed, blinds, ante, won, length, truncated] in input order."""
+    """Return [seed, blinds, ante, won, length, truncated] in input order.
+
+    Optionally append the sequence of Jackdaw action table slots for each seed.
+    """
     if not seeds or not 0 < batch <= 8192 or max_steps < 1:
         raise ValueError("Supply seeds, a batch of 1 to 8192 and a positive step cap")
     if min(seeds) < 0 or max(seeds) >= 2**63:
@@ -80,6 +84,7 @@ def evaluate(
         stats[:, 0] = chunk
         live = np.ones(len(chunk), dtype=bool)
         current = [None] * len(chunk)
+        slots = []
         for _ in range(max_steps):
             obs = torch.from_numpy(frame[:, META:]).to(device)
             logits = prior(obs) if model is None else model(obs)[0]
@@ -87,6 +92,10 @@ def evaluate(
             if breakdown is not None:
                 breakdown.record(env, frame, choices, live, current)
             frame = unpack(env.step(choices))
+            if actions is not None:
+                # The simulator reports the actual table slot, which can be
+                # different from the index within the policy's shortlist.
+                slots.append(frame[:, 7].astype(np.uint16))
             if breakdown is not None:
                 breakdown.finish(frame, current)
             done = frame[:, 1] > 0
@@ -98,6 +107,9 @@ def evaluate(
                 break
         if live.any():
             raise RuntimeError("Evaluation ended with unfinished games")
+        if actions is not None:
+            table = np.stack(slots, axis=1)
+            actions.extend(row[:n].copy() for row, n in zip(table, stats[:, 4], strict=True))
         results.append(stats)
     return np.concatenate(results)
 
@@ -152,8 +164,13 @@ def main():
     parser.add_argument(
         "--breakdown", action="store_true", help="Count actions and losses by blind"
     )
+    parser.add_argument(
+        "--record-actions", action="store_true", help="Save the Jackdaw moves for exact replay"
+    )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.record_actions and not args.out:
+        parser.error("--record-actions requires --out")
     torch.set_num_threads(1)
     seeds = list(range(args.start, args.start + args.episodes))
     models = {"rules": None}
@@ -171,9 +188,13 @@ def main():
         report["policy"] = meta
         report["policy_sha256"] = hashlib.sha256(args.model.read_bytes()).hexdigest()
     scores = {}
+    logs = {}
     for name, model in models.items():
         counts = Breakdown() if args.breakdown else None
-        rows = evaluate(model, seeds, threads=args.threads, breakdown=counts)
+        moves = [] if args.record_actions else None
+        rows = evaluate(model, seeds, threads=args.threads, breakdown=counts, actions=moves)
+        if moves is not None:
+            logs[name] = np.concatenate(moves)
         if counts is not None:
             report.setdefault("breakdown", {})[name] = counts.summary()
         report["agents"][name] = summarize(rows)
@@ -192,6 +213,13 @@ def main():
         delta = scores["ppo"] - scores["rules"]
         report["paired_blind_gain"] = paired_gain(delta[:, 1])
         report["paired_win_rate_gain"] = paired_gain(delta[:, 3])
+    if logs:
+        path = args.out / "actions.npz"
+        np.savez_compressed(path, **logs)
+        report["action_log"] = {
+            "action_version": ACTION_VERSION,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
     text = json.dumps(report, indent=2)
     print(text)
     if args.out:
