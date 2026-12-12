@@ -10,6 +10,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 bytemuck = "1"
+# The same log1pf rounding on Colab and local hosts is essential for replay.
+libm = { version = "=0.2.16", default-features = false }
 pyo3 = { version = "0.30.1", features = ["abi3-py312"] }
 mimalloc = { version = "0.1.52", default-features = false }
 rayon = "1.11"

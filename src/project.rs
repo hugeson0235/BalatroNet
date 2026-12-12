@@ -308,8 +308,8 @@ pub fn enrich(gs: &GameState, state: &mut [f32], choices: &mut [Choice], table: 
     let boss_need = ante_chips * boss.map_or(2., |id| id.get().mult as f32).max(1.);
     let n = rr.hands.max(1.) as f32;
     let bits = &mut state[672..704];
-    bits[0] = team.now.points().ln_1p() / 10.;
-    bits[1] = team.later.points().ln_1p() / 10.;
+    bits[0] = libm::log1pf(team.now.points()) / 10.;
+    bits[1] = libm::log1pf(team.later.points()) / 10.;
     bits[2] = (team.now.points() * n / boss_need).min(5.);
     bits[3] = (team.now.points() * n / ante_chips).min(5.);
     bits[4] = team.now.chips / 250.;

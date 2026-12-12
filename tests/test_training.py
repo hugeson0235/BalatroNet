@@ -302,3 +302,13 @@ def test_average_preserves_lineage_and_uses_shared_training_steps(tmp_path):
     assert report["candidates"][0]["parents"] == info["parents"]
     with pytest.raises(FileExistsError):
         average([a, b], dst)
+
+
+def test_colab_replay_matches_saved_log_score_bits():
+    # A short lane from a Tesla T4 snapshot. The trainer hashes observations
+    # byte for byte. A one-bit log1pf change between glibc 2.39 and 2.41
+    # made it impossible to resume this episode on the other host.
+    saved = [0, 398, 337, 153, 0, 5, 2, 5, 2, 0, 2, 0, 172, 0, 1, 0, 199, 199, 0, 2, 5, 2, 0, 0]
+    batch = Batch([200267], threads=1, episodes=[(179, saved)])
+    state = unpack(batch.observe())[0, META:]
+    assert state[673].view(np.uint32) == 0x3F4BF418

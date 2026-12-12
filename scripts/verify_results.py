@@ -6,10 +6,13 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
-from barlatro.evaluate import paired_gain, summarize
+from barlatro.checkpoint import read_manifest
+from barlatro.evaluate import paired_gain, summarize, win_interval
 from barlatro.policy import load_policy
+from barlatro.train import Trainer
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -31,6 +34,46 @@ def compare(actual, expected, name):
             )
 
 
+def check_score(row, episodes, weight):
+    require(row["episodes"] == episodes and episodes > 0, "Invalid evaluation size")
+    require(0 <= row["wins"] <= episodes, "Invalid win count")
+    require(math.isclose(row["wins"] / episodes, row["win_rate"]), "Incorrect win rate")
+    require(0 <= row["truncated"] <= episodes - row["wins"], "Invalid truncation count")
+    if "win_rate_95" in row:
+        compare(row, {"win_rate_95": win_interval(row["wins"], episodes)}, "Win interval")
+    score = row["blinds"] + weight * row["win_rate"]
+    require(math.isclose(row["score"], score), "Checkpoint selection score mismatch")
+
+
+def check_averages(report, seen):
+    originals = dict(seen)
+    for row in report["candidates"]:
+        if "parents" not in row:
+            continue
+        parents = row["parents"]
+        sources = {p["sha256"] for p in parents}
+        require(len(sources) == len(parents) >= 2, "Invalid average")
+        require(math.isclose(sum(p["weight"] for p in parents), 1.0), "Weights must sum to one")
+        for p in parents:
+            require(p["weight"] > 0, "Nonpositive weight")
+            require(originals.get(p["sha256"]) == p["step"], "Unknown parent policy")
+        require(row["step"] == max(p["step"] for p in parents), "Double-counted training")
+        require(row["sha256"] not in originals, "Average overwrote an existing policy")
+        seen[row["sha256"]] = row["step"]
+
+
+def check_transfer(report, seen, expected):
+    entries = report["candidates"]
+    require(entries, "Empty transfer report")
+    chosen = max(entries, key=lambda row: row["score"])
+    require(chosen["checkpoint"] == report["selected"], "Transfer selection mismatch")
+    require(chosen["sha256"] == expected, "Wrong transfer weights")
+    require(report.get("selected_sha256", expected) == expected, "Transfer checksum mismatch")
+    for row in entries:
+        require(seen.get(row["sha256"]) == row["step"], "Unverified transfer candidate")
+        check_score(row, chosen["episodes"], report["weight"])
+
+
 def check_history(history, digest, meta):
     published = history["model"]
     require(published["sha256"] == digest, "Training report and weights have different digests")
@@ -43,13 +86,11 @@ def check_history(history, digest, meta):
         cfg = stage["settings"]
         initial = cfg["initial_steps"]
         width = cfg["envs"] * cfg["horizon"]
+        if "transfer" in stage:
+            check_averages(stage["transfer"], seen)
+            check_transfer(stage["transfer"], seen, cfg["initial_sha256"])
         if initial:
             require(seen.get(cfg["initial_sha256"]) == initial, "Unverified warm start")
-        if "transfer" in stage:
-            report = stage["transfer"]
-            chosen = max(report["candidates"], key=lambda row: row["score"])
-            require(chosen["checkpoint"] == report["selected"], "Transfer selection mismatch")
-            require(chosen["sha256"] == cfg["initial_sha256"], "Wrong transfer weights")
         computed = dict.fromkeys(counts, 0)
         for window in stage["train"]:
             for key in counts[1:]:
@@ -57,16 +98,26 @@ def check_history(history, digest, meta):
             require(window["update"] == computed["updates"], "Training log contains a gap")
             require(window["step"] == initial + window["update"] * width, "Incorrect step")
             require(0 <= window["wins"] <= window["episodes"], "Impossible win count")
+            require(window["updates"] > 0 and window["seconds"] > 0, "Empty training block")
+            require(
+                0 <= window["truncated"] <= window["episodes"] - window["wins"],
+                "Invalid count of truncated training games",
+            )
         computed["decisions"] = computed["updates"] * width
         compare(stage["totals"], computed, stage["name"])
         for key in counts:
             overall[key] += computed[key]
+        checks = list(range(0, computed["updates"], cfg["eval_every"])) + [computed["updates"]]
+        require(
+            [row["update"] for row in stage["validation"]] == checks,
+            "Missing or duplicated checkpoint",
+        )
+        best = -math.inf
         for row in stage["validation"]:
             require(row["step"] == initial + row["update"] * width, "Invalid validation step")
-            require(row["episodes"] == cfg["validation"], "Invalid validation size")
-            require(math.isclose(row["wins"] / row["episodes"], row["win_rate"]), "Win rate")
-            score = row["blinds"] + cfg.get("score_win_weight", 8) * row["win_rate"]
-            require(math.isclose(row["score"], score), "Checkpoint selection score mismatch")
+            check_score(row, cfg["validation"], cfg.get("score_win_weight", 8))
+            require((row["score"] > best) == row["best"], "Wrong best checkpoint flag")
+            best = max(best, row["score"])
             seen[row["sha256"]] = row["step"]
             if (
                 row["sha256"] == digest
@@ -80,6 +131,37 @@ def check_history(history, digest, meta):
     print(
         f"Verified {overall['decisions']:,} training decisions across {len(history['stages'])} stages"
     )
+
+
+def check_breakdown(report, scores):
+    require(sum(report["actions"].values()) == scores[:, 4].sum(), "Action tally mismatch")
+    encounters = 0
+    losses = report["other_losses"]
+    for blind, result in report["blinds"].items():
+        n, lost = result["encounters"], result["losses"]
+        require(n > 0 and 0 <= lost <= n, f"Invalid loss count for {blind}")
+        require(math.isclose(lost / n, result["loss_rate"]), f"Loss rate for {blind}")
+        encounters += n
+        losses += lost
+    require(encounters == report["actions"]["SelectBlind"], "Blind encounter tally mismatch")
+    require(losses == len(scores) - scores[:, 3].sum() - scores[:, 5].sum(), "Loss tally mismatch")
+
+
+def check_snapshot(info, digest):
+    path = ROOT / info["file"]
+    require(hashlib.sha256(path.read_bytes()).hexdigest() == info["sha256"], "Snapshot checksum")
+    with np.load(path, allow_pickle=False) as arrays:
+        state, _, _ = read_manifest(arrays)
+        require(state["current_digest"] == digest, "Snapshot does not contain this policy")
+        require(state["steps"] == info["steps"], "Snapshot step mismatch")
+        require(state["updates"] == info["updates"], "Snapshot update mismatch")
+        require(len(state["episodes"]) == state["settings"]["envs"], "Missing active games")
+    # Exercise the same replay and optimizer restore path as the Colab notebook.
+    # A valid archive checksum alone cannot detect a platform-specific mismatch.
+    with TemporaryDirectory() as folder:
+        restored = Trainer.resume(path, Path(folder), "cpu")
+        require(restored.step_count == info["steps"], "Restored step mismatch")
+    print(f"Restored {len(state['episodes'])} active games at {state['steps']:,} decisions")
 
 
 def check_evaluation(path, digest, meta):
@@ -104,6 +186,8 @@ def check_evaluation(path, digest, meta):
             np.all((scores[:, 4] > 0) & (scores[:, 4] <= record["max_steps"])), "Invalid length"
         )
         compare(record["agents"][agent], summarize(scores), f"{path.parent.name}/{agent}")
+        if "breakdown" in record:
+            check_breakdown(record["breakdown"][agent], scores)
         rows[agent] = scores
     delta = rows["ppo"] - rows["rules"]
     compare(record["paired_blind_gain"], paired_gain(delta[:, 1]), "Paired blinds")
@@ -116,7 +200,10 @@ def main():
     digest = hashlib.sha256(weights.read_bytes()).hexdigest()
     _, meta = load_policy(weights)
     print("Policy SHA256", digest)
-    check_history(json.loads((RESULTS / "history.json").read_text()), digest, meta)
+    history = json.loads((RESULTS / "history.json").read_text())
+    check_history(history, digest, meta)
+    if "snapshot" in history:
+        check_snapshot(history["snapshot"], digest)
     evaluations = sorted(RESULTS.glob("*/evaluation.json"))
     require(evaluations, "No paired evaluations")
     for file in evaluations:

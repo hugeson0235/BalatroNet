@@ -671,7 +671,8 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>, memo
             0.
         };
         let hold = if hands > 1. || clear { keep } else { 0. };
-        let value = points.ln_1p() + 0.015 * cycle - 0.14 * hold + growth - reset_cost + preserve
+        let value = libm::log1pf(points) + 0.015 * cycle - 0.14 * hold + growth - reset_cost
+            + preserve
             - black
             + 0.8 * f32::from(clear);
         if top[h].is_none_or(|p| value > p.value) {
@@ -724,9 +725,9 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>, memo
             };
         c.x[15] = ratio.min(3.);
         c.x[16] = rel;
-        c.x[17] = p.chips.ln_1p() / 6.;
-        c.x[18] = p.mult.ln_1p() / 5.;
-        c.x[19] = p.points.ln_1p() / 10.;
+        c.x[17] = libm::log1pf(p.chips) / 6.;
+        c.x[18] = libm::log1pf(p.mult) / 5.;
+        c.x[19] = libm::log1pf(p.points) / 10.;
         c.x[20] = p.scoring / 5.;
         c.x[21] = (hands * ratio).min(3.);
         c.x[22] = f32::from(p.points >= need);
