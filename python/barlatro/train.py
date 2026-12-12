@@ -23,7 +23,7 @@ class Settings:
     minibatch: int = 2560
     learning_rate: float = 0.0005
     clip: float = 0.2
-    gae_lambda: float = 0.97
+    gae_lambda: float = 0.95
     discount: float = 0.99
     target_kl: float = 0.012
     entropy: float = 0.002

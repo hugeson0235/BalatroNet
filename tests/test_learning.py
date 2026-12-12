@@ -10,6 +10,8 @@ from barlatro.train import Settings, Trainer, advantages
 def test_all_pair_defaults():
     cfg = Settings()
     assert cfg.discount == 0.99
+    assert cfg.gae_lambda == 0.95
+    assert cfg.clip == 0.2
     assert cfg.envs == 240
     assert cfg.horizon == 128
     assert cfg.envs * cfg.horizon // 120 == 256

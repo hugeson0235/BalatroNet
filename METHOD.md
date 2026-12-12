@@ -22,7 +22,7 @@ Section 5 of the [original PPO paper](https://arxiv.org/abs/1707.06347) describe
 
 **Generalized Advantage Estimation (GAE)** estimates how much better or worse a decision went than the critic predicted. A Joker bought in the shop can contribute to a clear several decisions later. GAE passes some of that later surprise back through the earlier decisions. Repeated experience with different choices helps the policy learn which effects persist.
 
-For a small numerical example, suppose the critic predicted 0.60 points before a move. The agent earns no immediate reward, but the next state's predicted return is 0.70. With a 0.99 discount the one-step surprise is $0 + 0.99 \times 0.70 - 0.60 = 0.093$. If the next step has an estimated advantage of 0.20, GAE adds $0.99 \times 0.97 \times 0.20$. The resulting advantage is about 0.285. This estimate affects the update. The game still gave zero immediate reward.
+For a small numerical example, suppose the critic predicted 0.60 points before a move. The agent earns no immediate reward, but the next state's predicted return is 0.70. With a 0.99 discount the one-step surprise is $0 + 0.99 \times 0.70 - 0.60 = 0.093$. If the next step has an estimated advantage of 0.20, GAE adds $0.99 \times 0.95 \times 0.20$. The resulting advantage is about 0.2811. This estimate affects the update. The game still gave zero immediate reward.
 
 ## What the agent is trying to do
 
@@ -101,7 +101,7 @@ The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
 | Initial setting | Value |
 |---|---:|
 | Discount $\gamma$ | 0.99 |
-| GAE $\lambda$ | 0.97 |
+| GAE $\lambda$ | 0.95 |
 | PPO clipping $\epsilon$ | 0.20 |
 | Epochs per rollout | Up to 3 |
 | Minibatch | 2,560 decisions |
