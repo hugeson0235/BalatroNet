@@ -6,16 +6,16 @@ Train and evaluate a Balatro reinforcement learning agent with PyTorch and [Jack
 
 ## Trained policy
 
-The [published policy](models/best.npz) won **3,170 of 4,096 development games (77.4%)**. Its weights come from 147,849,216 training decisions on a Colab Tesla T4. These results guide development. The final test deals remain separate.
+The [published policy](models/best.npz) won **3,474 of 4,096 development games (84.8%)**. Its weights come from 196,083,712 training decisions on a Colab Tesla T4. These results guide development. The final test deals remain separate.
 
 | Agent | Wins | Win rate | 95% interval | Blinds per game |
 |---|---:|---:|---:|---:|
-| Trained policy | 3,170 | 77.4% | 76.1% to 78.6% | 23.74 |
-| Same move generator without learning | 45 | 1.1% | 0.8% to 1.5% | 10.61 |
+| Trained policy | 3,474 | 84.8% | 83.7% to 85.9% | 23.91 |
+| Same move generator without learning | 101 | 2.5% | 2.0% to 3.0% | 10.96 |
 
-The agents played the [same deals](results/development/evaluation.json), starting at seed 21,000,000. Learning improved the win rate by **76.3 percentage points** (paired 95% interval 75.0 to 77.6 points). Both agents finished every game within the decision cap. The [game records](results/development) include every seed and outcome.
+The agents played the [same deals](results/development/evaluation.json), starting at seed 21,000,000. Learning improved the win rate by **82.3 percentage points** (paired 95% interval 81.2 to 83.5 points). Both agents finished every game within the decision cap. The [game records](results/development) include every seed and outcome.
 
-The largest source of losses was **Violet Vessel**. The agent lost 148 of its 446 encounters there, accounting for 16.0% of the 926 losses. The [breakdown](results/development/evaluation.json) covers all blinds and action counts.
+The largest source of losses was **Violet Vessel**. The agent lost 100 of its 487 encounters there, accounting for 16.1% of the 622 losses. The [breakdown](results/development/evaluation.json) covers all blinds and action counts.
 
 ![Sampled training and greedy validation win rates by stage](results/training.png)
 
@@ -40,7 +40,7 @@ Run these commands from the project root. The first command reproduces the paire
 
 ```sh
 python -m barlatro.evaluate --model models/best.npz --start 21000000 \
-    --episodes 4096 --threads 3 --breakdown --out runs/development
+    --episodes 4096 --threads 3 --breakdown --record-actions --out runs/development
 python -m barlatro.trace --model models/best.npz --seed 21000000
 ```
 
@@ -53,14 +53,27 @@ python -m barlatro.evaluate --model runs/smoke/best.npz \
     --start 21000000 --episodes 64 --out runs/smoke/evaluation
 ```
 
+## Replay the recorded games
+
+The [action archive](results/development/actions.npz) stores the Jackdaw action table slots for both agents in seed order. Each CSV gives the move count for each game. Replay uses a separate Jackdaw checkout and requires no policy weights, PyTorch or baRLatro native extension. It checks each slot, episode boundary and final outcome. To regenerate an archive, use `--record-actions` with `--out`.
+
+From the baRLatro project root, with [uv](https://docs.astral.sh/uv/) installed, prepare a sibling checkout. Skip the clone if you already have this revision.
+
+```sh
+git clone https://github.com/TylerFlar/jackdaw-balatro.git ../jackdaw-balatro
+git -C ../jackdaw-balatro checkout --detach 8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975
+(cd ../jackdaw-balatro && uv sync --frozen)
+PYTHONPATH=python ../jackdaw-balatro/.venv/bin/python -m barlatro.replay results/development
+```
+
 ## GPU training
 
 ```sh
 # Fine-tune with fresh seeds and a new optimizer.
 python -m barlatro.train --device cuda --out runs/tune --updates 512 \
     --init models/best.npz --seed 9000042 --cuda-graph \
-    --learning-rate 0.00016 --entropy 0.01 --validation 512 \
-    --eval-every 64 --score-win-weight 64 --win-mix 0.55
+    --learning-rate 0.00013 --entropy 0.006 --validation 512 \
+    --eval-every 64 --score-win-weight 128 --win-mix 0.9 --win-warmup 0
 
 # Continue from the last validation of that run.
 python -m barlatro.train --device cuda --out runs/continued \
@@ -111,17 +124,24 @@ Jackdaw supplies game transitions, a player-view observation and the legal actio
 
 A neural network scores each choice using shared weights. It starts with hand-written preferences and learns adjustments with proximal policy optimization (PPO). The progress reward combines Jackdaw's shaped reward with 0.15 per cleared blind. Beginning in stage C a second value estimate predicts the eventual win. The actor mixes separately normalized advantages for progress and winning. Evaluation uses greedy moves and actual game outcomes.
 
+In stage D, the agent tracks the next blind while shopping, evaluates upcoming boss costs and estimates how its purchases can strengthen Constellation and Hologram. It still chooses among legal actions based on visible information. The training pass scores only legal choices, while CUDA graph rollouts keep fixed shapes.
+
 In a [controlled CPU experiment](results/objective/README.md), three runs started from the same stage B weights. After 192 updates, the run with a 0.55 win mix won 70.6% of 12,288 development games. The progress-only run won 64.8%, and the run with a 0.85 mix won 68.9%. These results use one training seed per setting.
+
+Stage C stopped after update 2,077 when an unfinished game had no legal move. The training totals include the first 2,016 updates, through the last saved checkpoint. Stage D treats such a game as truncated. The trainer keeps the outcome in the statistics and starts a new game in that slot.
+
+You can add `--paired-mix 0.18` to a training run with a positive `--win-mix`. The policy samples two legal actions independently from the same observation. It commits to the first action before seeing the results. When the actions differ, a temporary copy of the simulator plays the second. The win critic estimates the chance of success after each action and uses the actual result for a game that has ended. The difference adds a training signal to the actor. Only the first action advances the game. Evaluation never tries alternative outcomes.
 
 ### Training record
 
-The [training history](results/history.json) covers 152,043,520 sampled decisions across 818,336 completed training games. The chart includes decisions made after the checkpoints selected for transfer. The published policy is from stage C, update 960. The history records the settings, source revisions, validation results and transfer comparisons. Each transfer uses the updated move generator and the same deals for all candidates.
+The [training history](results/history.json) covers 212,860,928 sampled decisions across 1,096,273 completed training games. The chart includes decisions made after the checkpoints selected for transfer. The published policy is from stage D, update 512. The history records the settings, source revisions, validation results and transfer comparisons. Each transfer uses the next stage’s move generator and the same deals for all candidates.
 
 | Stage | Starting step | New decisions | Games | Validation games | Win weight | Win mix |
 |---|---:|---:|---:|---:|---:|---:|
 | A | New policy | 50,331,648 | 300,997 | 256 | 8 | 0 |
 | B | 49,283,072 | 67,108,864 | 350,911 | 512 | 16 | 0 |
-| C | 116,391,936 | 34,603,008 | 166,428 | 1,024 | 64 | 0.55 |
+| C | 116,391,936 | 66,060,288 | 316,135 | 1,024 | 64 | 0.55 |
+| D | 179,306,496 | 29,360,128 | 128,230 | 1,536 | 128 | 0.9 |
 
 The selection score is mean blinds cleared plus the win weight times the fraction won. The win mix controls how much the actor learns from the win advantage after warm-up. Vouchers such as Hieroglyph can lower the current ante, so winning games can clear more than 24 blinds.
 
