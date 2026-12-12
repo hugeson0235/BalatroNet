@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 import torch
 from barlatro._native import META, Batch
+from barlatro.average import average
 from barlatro.choose import choose
 from barlatro.policy import Policy, load_policy, save_policy, unpack
 from barlatro.train import Settings, Trainer, gae, targets
@@ -269,3 +270,35 @@ def test_choice_deduplicates_identical_snapshots_and_breaks_ties_by_order(tmp_pa
         choose([a], start=0, count=3, weight=-1.0)
     with pytest.raises(ValueError):
         choose([], start=0, count=3, weight=8.0)
+
+
+def test_average_preserves_lineage_and_uses_shared_training_steps(tmp_path):
+    torch.set_num_threads(1)
+    a, b, dst = (tmp_path / name for name in ("1.npz", "2.npz", "mean.npz"))
+    model = Policy()
+    dig_a = save_policy(model, a, 32768, seed=42, hardware="CPU")
+    with torch.no_grad():
+        model.score[-1].weight.fill_(0.4)
+    dig_b = save_policy(model, b, 65536, seed=42, hardware="CPU")
+    with pytest.raises(ValueError, match="positive finite"):
+        average([a, b], dst, [0.0, 1.0])
+    with pytest.raises(ValueError, match="Duplicate"):
+        average([a, a], dst)
+    other = tmp_path / "other.npz"
+    save_policy(model, other, 98304, seed=99, hardware="CPU")
+    with pytest.raises(ValueError, match="same run"):
+        average([a, other], dst)
+    digest = average([a, b], dst, [3.0, 1.0])
+    result, info = load_policy(dst)
+    assert info["steps"] == 65536
+    assert info["parents"] == [
+        {"sha256": dig_a, "step": 32768, "weight": 0.75},
+        {"sha256": dig_b, "step": 65536, "weight": 0.25},
+    ]
+    torch.testing.assert_close(result.score[-1].weight, model.score[-1].weight * 0.25)
+    assert result.state_dict()["scale"].equal(model.state_dict()["scale"])
+    _, report = choose([dst], start=12, count=2, weight=64.0)
+    assert report["selected_sha256"] == digest
+    assert report["candidates"][0]["parents"] == info["parents"]
+    with pytest.raises(FileExistsError):
+        average([a, b], dst)

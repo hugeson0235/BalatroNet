@@ -44,6 +44,7 @@ struct Lane {
     start: u64,
     episodes: u64,
     history: Vec<u16>,
+    memory: play::Memory,
     indices: [usize; OPTIONS],
     n: usize,
 }
@@ -69,6 +70,7 @@ impl Lane {
             start: seed,
             episodes: 0,
             history: Vec::new(),
+            memory: play::Memory::default(),
             indices: [0; OPTIONS],
             n: 0,
         })
@@ -83,6 +85,7 @@ impl Lane {
             .wrapping_add(self.episodes.wrapping_mul(0x9e3779b97f4a7c15));
         self.env.reset(&spec(&next), Some(rng_seed))?;
         self.history.clear();
+        self.memory = play::Memory::default();
         Ok(())
     }
 
@@ -95,6 +98,7 @@ impl Lane {
             self.reset_episode()?;
         }
         for &i in &steps {
+            self.memory.observe(&self.env.game().gs);
             let result = self.env.step(i as usize).map_err(|e| e.to_string())?;
             if result.not_ported.is_some() || result.transition.done() {
                 return Err("Checkpoint contains a finished game".into());
@@ -107,7 +111,13 @@ impl Lane {
     fn encode(&mut self, row: &mut [f32]) {
         let (state, candidates) = row[META..].split_at_mut(STATE);
         self.env.write_obs(&mut state[..GYM_OBS_LEN]);
-        self.n = moves::encode(&self.env, state, candidates, &mut self.indices);
+        self.n = moves::encode(
+            &self.env,
+            state,
+            candidates,
+            &mut self.indices,
+            &self.memory,
+        );
         assert!(self.n > 0 && self.n <= OPTIONS);
     }
 
@@ -118,6 +128,7 @@ impl Lane {
             row[META + STATE] = 1.;
             return Ok(());
         }
+        self.memory.observe(&self.env.game().gs);
         let index = self.indices[selected];
         let result = self.env.step(index).map_err(|e| e.to_string())?;
         if let Some(e) = result.not_ported {

@@ -58,6 +58,8 @@ def choose(
                 **summary,
             }
         )
+        if "parents" in meta:
+            candidates[-1]["parents"] = meta["parents"]
         seen[digest] = path
     winner = max(candidates, key=lambda c: c["score"])
     report = {

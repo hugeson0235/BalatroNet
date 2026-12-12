@@ -186,6 +186,50 @@ fn effects(gs: &GameState) -> Vec<&Card> {
         .collect()
 }
 
+/// The player saw this lineup before Amber Acorn shuffled it. Remember only
+/// the previously active effects, in their old order, as a score estimate.
+/// No entry is associated with a position among the face-down Jokers.
+#[derive(Default)]
+pub struct Memory {
+    count: usize,
+    before: Vec<Card>,
+}
+
+impl Memory {
+    pub fn observe(&mut self, gs: &GameState) {
+        use jackdaw_core::state::{BlindSlot, Phase};
+        if gs.phase != Phase::BlindSelect {
+            return;
+        }
+        self.count = 0;
+        self.before.clear();
+        if gs.blind_on_deck == Some(BlindSlot::Boss)
+            && gs
+                .round_resets
+                .blind_choice(BlindSlot::Boss)
+                .is_some_and(|b| b.key() == "bl_final_acorn")
+            && gs.areas.jokers().iter().all(|j| j.facing == Facing::Front)
+        {
+            self.count = gs.areas.jokers().len();
+            self.before.extend(effects(gs).into_iter().copied());
+        }
+    }
+
+    fn active<'a>(&'a self, gs: &'a GameState) -> Vec<&'a Card> {
+        if self.count != 0
+            && self.count == gs.areas.jokers().len()
+            && gs
+                .blind
+                .as_ref()
+                .is_some_and(|b| !b.disabled && b.key.is_some_and(|k| k.key() == "bl_final_acorn"))
+            && gs.areas.jokers().iter().all(|j| j.facing == Facing::Back)
+        {
+            return self.before.iter().collect();
+        }
+        effects(gs)
+    }
+}
+
 fn chip_counter(c: &Card) -> f32 {
     c.ability
         .extra
@@ -447,8 +491,8 @@ fn discards(
     }
 }
 
-pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
-    let jokers = effects(gs);
+pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>, memory: &Memory) {
+    let jokers = memory.active(gs);
     let has = |key: &str| jokers.iter().any(|c| c.center.key() == key);
     let flags = EvalFlags {
         four_fingers: has("j_four_fingers"),
@@ -695,7 +739,22 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
         out.push(c);
     }
     if table.last().is_some_and(|a| a.action_type == T::Discard) {
+        let start = out.len();
         discards(&faces, table, best, need, hands, blackboard > 0, out);
+        // With one hand left, even an unlikely draw is useful when no
+        // candidate reaches the target. Mr. Bones can save a run at 25%.
+        if hands == 1. && best < need {
+            let saved = has("j_mr_bones")
+                && gs
+                    .blind
+                    .as_ref()
+                    .is_some_and(|b| gs.chips + best as f64 >= 0.25 * b.chips);
+            if !saved {
+                for option in &mut out[start..] {
+                    option.x[62] = 8.;
+                }
+            }
+        }
     }
 }
 
@@ -753,7 +812,7 @@ mod tests {
         }
         let features = |gs: &GameState| {
             let mut options = Vec::new();
-            add(gs, &table, &mut options);
+            add(gs, &table, &mut options, &Memory::default());
             options.iter().map(|c| (c.slot, c.x)).collect::<Vec<_>>()
         };
         game.gs.areas.hand_mut().get_mut(0).unwrap().facing = Facing::Back;
@@ -792,6 +851,61 @@ mod tests {
     }
 
     #[test]
+    fn amber_acorn_uses_only_the_previous_visible_lineup() {
+        use jackdaw_core::state::BlindSlot;
+        use jackdaw_data::blinds::BL_FINAL_ACORN;
+        let mut game = fixture(&["j_stuntman", "j_jolly"]);
+        let mut memory = Memory::default();
+        let boss = BlindSlot::Boss;
+        game.gs.blind_on_deck = Some(boss);
+        game.gs.round_resets.blind_choices[boss.index()] = Some(BL_FINAL_ACORN);
+        memory.observe(&game.gs);
+        game.step(&Action::SelectBlind).unwrap();
+        assert!(effects(&game.gs).is_empty());
+        assert_eq!(memory.active(&game.gs).len(), 2);
+        let table = [candidate(T::PlayHand, &[0, 1]), candidate(T::Discard, &[1])];
+        let options = |gs: &GameState, remembered: &Memory| {
+            let mut choices = Vec::new();
+            add(gs, &table, &mut choices, remembered);
+            choices.iter().map(|c| (c.slot, c.x)).collect::<Vec<_>>()
+        };
+        let before = options(&game.gs, &memory);
+        assert_ne!(before, options(&game.gs, &Memory::default()));
+        let mut hidden = game.gs.areas.jokers_mut();
+        hidden[0].ability.x_mult = 98.;
+        hidden[0].center = jackdaw_data::centers::J_GREEN_JOKER;
+        hidden[1].center = jackdaw_data::centers::J_BLACKBOARD;
+        assert_eq!(before, options(&game.gs, &memory));
+        game.gs.areas.remove(jackdaw_core::area::AreaId::Jokers, 0);
+        assert!(memory.active(&game.gs).is_empty());
+    }
+
+    #[test]
+    fn final_draw_respects_known_saves_and_scoring_chances() {
+        let adjustments = |keys: &[&str], hands: f64, target: f64| {
+            let mut game = hand(keys, &["H_A", "D_A", "C_2", "H_8", "S_K"]);
+            // debug_add can roll Foil. Use a plain two-ace Pair worth 64 chips.
+            game.gs.areas.jokers_mut().for_each(|c| c.edition = None);
+            game.gs.current_round.hands_left = hands;
+            game.gs.blind.as_mut().unwrap().chips = target;
+            game.gs.chips = 0.;
+            let mut choices = Vec::new();
+            let table = [
+                candidate(T::PlayHand, &[0, 1]),
+                candidate(T::Discard, &[2, 3]),
+            ];
+            add(&game.gs, &table, &mut choices, &Memory::default());
+            assert_eq!(choices.len(), 2);
+            (choices[0].x[62], choices[1].x[62])
+        };
+        assert_eq!(adjustments(&[], 2., 200.), (0., 0.));
+        assert_eq!(adjustments(&[], 1., 200.), (0., 8.));
+        assert_eq!(adjustments(&[], 1., 55.), (0., 0.));
+        assert_eq!(adjustments(&["j_mr_bones"], 1., 256.), (0., 0.));
+        assert_eq!(adjustments(&["j_mr_bones"], 1., 257.), (0., 8.));
+    }
+
+    #[test]
     fn keep_another_pair_for_a_repeat_bonus() {
         let game = hand(&["j_card_sharp"], &["H_A", "S_A", "C_2", "H_2", "D_8"]);
         let candidates = [
@@ -799,7 +913,7 @@ mod tests {
             candidate(T::PlayHand, &[0, 1, 4]),
         ];
         let mut choices = Vec::new();
-        add(&game.gs, &candidates, &mut choices);
+        add(&game.gs, &candidates, &mut choices, &Memory::default());
         assert_eq!(choices.len(), 1);
         assert_eq!(choices[0].slot, 1);
         assert!(choices[0].x[52] > 0.);
@@ -813,7 +927,7 @@ mod tests {
             candidate(T::PlayHand, &[0, 1, 3]),
         ];
         let mut choices = Vec::new();
-        add(&game.gs, &candidates, &mut choices);
+        add(&game.gs, &candidates, &mut choices, &Memory::default());
         assert_eq!(choices[0].slot, 1);
         assert_eq!(choices[0].x[49], 1.);
         assert_eq!(choices[0].x[59], 0.);

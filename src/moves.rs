@@ -183,7 +183,13 @@ fn target_preference(gs: &GameState, a: FactoredAction) -> f32 {
     pref
 }
 
-pub fn encode(env: &GymEnv, state: &mut [f32], out: &mut [f32], indices: &mut [usize]) -> usize {
+pub fn encode(
+    env: &GymEnv,
+    state: &mut [f32],
+    out: &mut [f32],
+    indices: &mut [usize],
+    memory: &play::Memory,
+) -> usize {
     let gs = &env.game().gs;
     let areas = &gs.areas;
     // Identity slots for a shared embedding. Ignore the identities of flipped cards.
@@ -226,7 +232,7 @@ pub fn encode(env: &GymEnv, state: &mut [f32], out: &mut [f32], indices: &mut [u
         .take_while(|a| matches!(a.action_type, T::PlayHand | T::Discard))
         .count();
     if n > 0 {
-        play::add(gs, &table[..n], &mut choices);
+        play::add(gs, &table[..n], &mut choices, memory);
     }
     let order = crate::lineup::order(gs);
     let mut slot = n;
