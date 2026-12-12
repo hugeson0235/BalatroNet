@@ -16,7 +16,9 @@ A **decision** is one action. Playing five cards together counts once, just like
 
 Suppose a game ends after decision 50. Its slot starts another game on the same deck and stake for the remaining 78 decisions. Suppose a different game is still going at 128. That one continues after the network update. Equal amounts of practice can produce different numbers of finished games.
 
-**Proximal Policy Optimization (PPO)** is the training algorithm. The policy assigns a probability to each move. A critic predicts the future reward. After a batch of games, PPO makes moves with better-than-expected outcomes more probable and weakens moves that went worse than expected. Its clipping rule reduces the incentive for a large change based on a single batch.
+**Proximal Policy Optimization with clipping (PPO-Clip)** is the training algorithm. The policy assigns a probability to each move. A critic predicts the future reward. After a batch of games, PPO makes moves with better-than-expected outcomes more probable and weakens moves that went worse than expected. Its clipping rule reduces the incentive for a large change based on a single batch.
+
+Section 5 of the [original PPO paper](https://arxiv.org/abs/1707.06347) describes truncated [Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438) as an option for estimating advantages. PPO-Clip can also use other estimators.
 
 **Generalized Advantage Estimation (GAE)** estimates how much better or worse a decision went than the critic predicted. A Joker bought in the shop can contribute to a clear several decisions later. GAE passes some of that later surprise back through the earlier decisions. Repeated experience with different choices helps the policy learn which effects persist.
 
@@ -90,7 +92,11 @@ $$
 \rho_t=\exp\!\left(\log\pi_\theta(a_t\mid s_t)-\log\pi_{\rm old}(a_t\mid s_t)\right).
 $$
 
-The policy loss is the negative average of the smaller of $\rho_t\hat A_t$ and $\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t$. Clipping reduces the incentive for one batch to change probabilities too aggressively. It does not clip the available moves. The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
+The policy loss is the negative average of the smaller of $\rho_t\hat A_t$ and $\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t$. Clipping reduces the incentive for one batch to change probabilities too aggressively. It does not clip the available moves. For a move that had probability 10% in the collecting policy and a positive advantage, the clipped term stops improving after the new probability reaches 12%. For a negative advantage, it stops improving below 8%. These are relative changes in a loss term. Even larger probability changes are possible. The [implementation](python/barlatro/train.py) uses KL divergence to guard against an excessively large overall change.
+
+Each 30,720-decision batch is shuffled and split into 12 minibatches of 2,560 decisions each. The optimizer can make up to 36 gradient steps over three passes. Rollout length, batch size and minibatch size refer to different quantities.
+
+The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
 
 | Initial setting | Value |
 |---|---:|
