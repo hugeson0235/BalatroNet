@@ -136,7 +136,7 @@ Stage C stopped after update 2,077 when an unfinished game had no legal move. Th
 
 The Colab session ended during stage D. We recovered training records through update 1,664 and weights through update 1,408. We saw at least 143 more updates before the session ended. They are excluded from the totals and from the weights used for stage E.
 
-Stage E starts from an equal average of the stage D weights saved at updates 512, 768 and 1,408. On 4,096 development deals starting at seed 23,240,000, this average won 3,630 games (88.6%). The strongest individual checkpoint in that comparison won 3,518 (85.9%). The ten candidates and their input hashes are recorded in the [training history](results/history.json).
+Stage E starts from an equal average of the stage D weights saved at updates 512, 768 and 1,408. On 4,096 development deals starting at seed 23,240,000, this average won 3,630 games (88.6%). The strongest individual checkpoint in that comparison won 3,518 (85.9%). The [three input files and reproduction commands](results/averaging) let you rebuild the average. The [training history](results/history.json) records all ten candidates and their input hashes.
 
 A [second CPU experiment](results/paired) compared three ways of weighting an extra sampled move. With the original one-sided update, a 0.18 mix led after 64 and 128 updates. After 256 updates it won 83.0% of 8,192 games, close to 83.2% for the control. A 0.45 mix won 76.8%.
 

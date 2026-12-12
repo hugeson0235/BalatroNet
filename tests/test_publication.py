@@ -205,3 +205,30 @@ def test_progress_comparison_rejects_unknown_weights_and_wrong_deals(tmp_path):
     path.write_text("seed,A_rules,A_ppo\n21000001,1,1\n21000001,0,1\n")
     with pytest.raises(ValueError, match="seed"):
         check_progress(tmp_path, {"mock": 32})
+
+
+def test_release_average_checks_parents_and_result(tmp_path):
+    from barlatro.average import average
+    from barlatro.policy import Policy, save_policy
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "verify_results.py"
+    check_blend = runpy.run_path(str(script))["check_blend"]
+    files = [tmp_path / name for name in ("a.npz", "b.npz")]
+    parents = [save_policy(Policy(16), p, i, seed=7) for i, p in enumerate(files, 1)]
+    target = tmp_path / "initial.npz"
+    digest = average(files, target, [2, 1])
+    entry = {
+        "sha256": digest,
+        "parents": [
+            {"sha256": key, "weight": weight}
+            for key, weight in zip(parents, [2 / 3, 1 / 3], strict=True)
+        ],
+    }
+    check_blend(tmp_path, entry, digest)
+    entry["parents"].reverse()
+    entry["parents"][0]["weight"], entry["parents"][1]["weight"] = 2 / 3, 1 / 3
+    with pytest.raises(ValueError, match="weights"):
+        check_blend(tmp_path, entry, digest)
+    files[0].write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="parent"):
+        check_blend(tmp_path, entry, digest)

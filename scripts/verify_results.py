@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from barlatro._native import ACTION_VERSION
+from barlatro.average import average
 from barlatro.checkpoint import read_manifest
 from barlatro.evaluate import paired_gain, summarize, win_interval
 from barlatro.policy import load_policy
@@ -65,6 +66,30 @@ def check_averages(report, seen):
         require(row["step"] == max(p["step"] for p in parents), "Double-counted training")
         require(row["sha256"] not in originals, "Average overwrote an existing policy")
         seen[row["sha256"]] = row["step"]
+
+
+def check_blend(folder, entry, digest):
+    """Recompute a published average and compare the tensors after transfer."""
+    target = folder / "initial.npz"
+    require(hashlib.sha256(target.read_bytes()).hexdigest() == digest, "Wrong starting policy")
+    files = {
+        hashlib.sha256(p.read_bytes()).hexdigest(): p for p in folder.glob("*.npz") if p != target
+    }
+    parents = entry["parents"]
+    require(set(files) == {p["sha256"] for p in parents}, "Wrong average parent")
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "average.npz"
+        average([files[p["sha256"]] for p in parents], path, [p["weight"] for p in parents])
+        # The first validation writes fresh hardware and seed metadata. Compare
+        # the tensor values, including the new columns initialized to zero.
+        actual, _ = load_policy(path)
+        expected, _ = load_policy(target, upgrade=True)
+        for key, w in expected.state_dict().items():
+            require(
+                np.allclose(w.numpy(), actual.state_dict()[key].numpy(), rtol=2e-6, atol=1e-7),
+                f"Wrong average weights in {key}",
+            )
+    print(f"Verified {len(parents)} parents and the averaged policy")
 
 
 def check_transfer(report, seen, expected):
@@ -355,6 +380,10 @@ def main():
     check_trial(RESULTS / "objective", seen, "win_mix")
     check_trial(RESULTS / "paired", seen, "paired_mix")
     check_progress(RESULTS / "progress", seen)
+    stage = next(s for s in history["stages"] if s["name"] == "E")
+    transfer = stage["transfer"]
+    winner = next(c for c in transfer["candidates"] if c["sha256"] == transfer["selected_sha256"])
+    check_blend(RESULTS / "averaging", winner, stage["validation"][0]["sha256"])
     if "snapshot" in history:
         check_snapshot(history["snapshot"], digest)
     evaluations = sorted(RESULTS.glob("*/evaluation.json"))
