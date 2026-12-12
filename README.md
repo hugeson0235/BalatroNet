@@ -19,9 +19,31 @@ Every agent begins with random weights, an empty optimizer and 240 fresh games. 
 
 A replayed blind or ante pays zero after **Hieroglyph** or **Petroglyph**, even if the boss changes. A previously skipped slot remains eligible for its first clear. This record lasts until game over. The Ante 8 boss counts as a win and `end_on_win=False` keeps the run going into endless mode.
 
-## Training run
+## First comparison
 
-The six policies start at zero training decisions. We compare checkpoints at the same decision count on identical game seeds. The main measures are win rate, distinct blinds and antes cleared per game, and decisions per game.
+Each policy trained on CPU for **3,932,160 decisions** (128 PPO updates). Every policy and the random baseline played the same **12,000 games**, 100 per deck and stake, starting at seed 24,000,000. All games finished. Blinds and antes count distinct clears per game. Maxima can come from different games.
+
+| Policy | Wins | Win rate | Avg. blinds | Avg. antes | Max blinds | Max antes | Decisions / game |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Small · Blind](results/comparison/small/blind/summary.json) | 2 | 0.017% | 8.441 | 2.385 | 25 | 8 | 87.3 |
+| [Small · Ante](results/comparison/small/ante/summary.json) | 0 | 0.000% | 0.193 | 0.178 | 6 | 6 | 53.3 |
+| [Medium · Blind](results/comparison/medium/blind/summary.json) | 11 | 0.092% | 8.537 | 2.424 | 27 | 9 | 82.2 |
+| [Medium · Ante](results/comparison/medium/ante/summary.json) | 0 | 0.000% | 0.276 | 0.275 | 6 | 6 | 76.7 |
+| [Large · Blind](results/comparison/large/blind/summary.json) | 12 | 0.100% | 9.401 | 2.688 | 27 | 9 | 94.7 |
+| [Large · Ante](results/comparison/large/ante/summary.json) | 12 | 0.100% | 1.629 | 1.629 | 9 | 9 | 48.4 |
+| [Random](results/comparison/random/summary.json) | 0 | 0.000% | 0.015 | 0.001 | 2 | 1 | 24.5 |
+
+The **two Large agents each won 12 games**, on different seeds. Large · Blind averaged 2.688 completed antes per game, versus 1.629 for Large · Ante. The latter took about half as many decisions per game. At all three sizes, the Blind reward led to more completed antes per game at this checkpoint.
+
+Across all 12,000 games, Large · Ante cleared just one distinct non-boss blind. Large · Blind cleared 80,555. The [six replay examples](results/comparison/traces/index.csv) show how play differed. In the two Large wins shown, the Blind agent skipped zero blinds and the Ante agent skipped 18. These are selected examples from the evaluation. Jackdaw independently verified every action, reward and outcome in the traces, including decisions after Ante 8.
+
+We trained each configuration once. Confidence intervals measure uncertainty across deals for these particular agents. [All six results](results/comparison/summary.csv) · [Paired size differences](results/comparison/sizes.csv) · Reward differences for [Small](results/comparison/small/paired.csv), [Medium](results/comparison/medium/paired.csv), [Large](results/comparison/large/paired.csv).
+
+![Distinct blind and boss clears per 1,000 training decisions and share of actions used to sort or swap, by size and reward](results/learning.png)
+
+[Training logs and model hashes](results/training) · [Weights and full training snapshots](models)
+
+To evaluate these checkpoints, replace `runs/sizes` with `models` in the comparison commands below. To continue training from these exact games, use `--resume models` and a fresh output folder.
 
 ## What stays fixed
 
