@@ -17,6 +17,17 @@ python -m pip install ".[dev]"
 
 For a CPU-only installation on Linux, install the [CPU build of PyTorch](https://pytorch.org/get-started/locally/) before the last command. For GPU training, use a CUDA-enabled PyTorch build. The GPU trainer checks for CUDA and exits if it is unavailable.
 
+## Trained policy
+
+The [first GPU checkpoint](models/best.npz) was trained on a Colab Tesla T4 for 7,340,032 decisions. On 2,048 development deals it cleared 19.23 blinds per game and won 424 games (20.7%). These deals are used for development. The [training record](results/history.json) includes the model checksum, settings and validation history. A separate [CPU reference](results/reference/README.md) uses the upstream training example.
+
+Evaluate this checkpoint from the project root.
+
+```sh
+python -m barlatro.evaluate --model models/best.npz --start 21000000 \
+    --episodes 2048 --out runs/development
+```
+
 Try a small run on CPU and evaluate the resulting policy.
 
 ```sh

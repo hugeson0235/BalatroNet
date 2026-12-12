@@ -1,0 +1,90 @@
+{
+  "jackdaw_commit": "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975",
+  "training": {
+    "timesteps": 1048576,
+    "n_envs": 32,
+    "n_steps": 256,
+    "batch_size": 2048,
+    "n_epochs": 4,
+    "lr": 0.0003,
+    "gamma": 0.995,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "ent_coef": 0.01,
+    "vf_coef": 0.5,
+    "net": "256,256",
+    "reward": "shaped:loss=0,score_progress=0.1,blind_beaten=0.5,boss_beaten=0.3",
+    "max_steps": 2000,
+    "seed": 42,
+    "threads": 3,
+    "env_threads": 1,
+    "checkpoint_freq": 524288,
+    "eval_freq": 131072,
+    "eval_episodes": 64,
+    "resume": null,
+    "action_version": 3
+  },
+  "evaluation_seed": 42,
+  "evaluation": {
+    "model": "final_model.zip",
+    "model_timesteps": 1048576,
+    "action_version": 3,
+    "reward": "shaped:loss=0,score_progress=0.1,blind_beaten=0.5,boss_beaten=0.3",
+    "max_steps": 2000,
+    "seeds": "10000000..10000999",
+    "agents": {
+      "ppo_greedy": {
+        "episodes": 1000.0,
+        "ante_reached": 1.409,
+        "blinds_beaten": 2.308,
+        "win_rate": 0.0,
+        "reward": 0.5725279377020204,
+        "length": 30.39,
+        "truncated": 0.0,
+        "refused": 0.0,
+        "blinds_beaten_sem": 0.07873585800215385,
+        "max_ante": 6.0,
+        "seconds": 1.1849473020001824
+      },
+      "ppo_sampled": {
+        "episodes": 1000.0,
+        "ante_reached": 1.284,
+        "blinds_beaten": 1.857,
+        "win_rate": 0.0,
+        "reward": 0.4537533595833335,
+        "length": 27.667,
+        "truncated": 0.0,
+        "refused": 0.0,
+        "blinds_beaten_sem": 0.0672984403985715,
+        "max_ante": 5.0,
+        "seconds": 1.2234563050005818
+      },
+      "random": {
+        "episodes": 1000.0,
+        "ante_reached": 1.0,
+        "blinds_beaten": 0.005,
+        "win_rate": 0.0,
+        "reward": 0.019341833333333336,
+        "length": 9.096,
+        "truncated": 0.0,
+        "refused": 0.0,
+        "blinds_beaten_sem": 0.0022315868748448895,
+        "max_ante": 1.0,
+        "seconds": 0.2073563110006944
+      },
+      "smart": {
+        "episodes": 1000.0,
+        "ante_reached": 2.311,
+        "blinds_beaten": 5.379,
+        "win_rate": 0.0,
+        "reward": 1.481677339668111,
+        "length": 49.953,
+        "truncated": 0.0,
+        "refused": 0.0,
+        "blinds_beaten_sem": 0.12674155759821806,
+        "max_ante": 7.0,
+        "seconds": 42.750117248000606
+      }
+    }
+  }
+}
