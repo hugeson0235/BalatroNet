@@ -64,6 +64,16 @@ def read_games(folder, report):
     return rows
 
 
+def maxima(rows):
+    """Best distinct counts and the first matching deal in seed order."""
+    output = {}
+    for key in ("unique_blinds", "unique_antes"):
+        top = max(rows, key=lambda row: row[key])
+        output["max_" + key] = top[key]
+        output["max_" + key + "_seed"] = top["seed"]
+    return output
+
+
 def write_table(path, rows):
     with path.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0].keys(), lineterminator="\n")
@@ -113,6 +123,7 @@ def compare(models, results):
                     win_rate=report["win_rate"],
                     win_rate_lo=low,
                     win_rate_hi=high,
+                    **maxima(games[size]),
                     **{
                         k: report[k]
                         for k in (

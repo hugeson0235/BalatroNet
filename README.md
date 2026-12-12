@@ -21,17 +21,17 @@ A replayed blind or ante pays zero after **Hieroglyph** or **Petroglyph**, even 
 
 ## First comparison
 
-Each policy trained on CPU for **3,932,160 decisions** (128 PPO updates). Every policy and the random baseline played the same **12,000 games**, 100 per deck and stake, starting at seed 24,000,000. All games finished.
+Each policy trained on CPU for **3,932,160 decisions** (128 PPO updates). Every policy and the random baseline played the same **12,000 games**, 100 per deck and stake, starting at seed 24,000,000. All games finished. Blinds and antes count distinct clears per game. Maxima can come from different games.
 
-| Policy | Wins | Win rate | Distinct blinds / game | Antes cleared / game | Decisions / game |
-|---|---:|---:|---:|---:|---:|
-| [Small · Blind](results/comparison/small/blind/summary.json) | 4 | 0.033% | 8.399 | 2.362 | 88.4 |
-| [Small · Ante](results/comparison/small/ante/summary.json) | 5 | 0.042% | 1.360 | 1.357 | 63.8 |
-| [Medium · Blind](results/comparison/medium/blind/summary.json) | 12 | 0.100% | 8.964 | 2.554 | 98.9 |
-| [Medium · Ante](results/comparison/medium/ante/summary.json) | 0 | 0.000% | 0.831 | 0.828 | 57.0 |
-| [Large · Blind](results/comparison/large/blind/summary.json) | 7 | 0.058% | 8.389 | 2.373 | 96.0 |
-| [Large · Ante](results/comparison/large/ante/summary.json) | 1 | 0.008% | 1.407 | 1.406 | 56.5 |
-| [Random](results/comparison/random/summary.json) | 0 | 0.000% | 0.015 | 0.001 | 24.5 |
+| Policy | Wins | Win rate | Avg. blinds | Avg. antes | Max blinds | Max antes | Decisions / game |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Small · Blind](results/comparison/small/blind/summary.json) | 4 | 0.033% | 8.399 | 2.362 | 25 | 8 | 88.4 |
+| [Small · Ante](results/comparison/small/ante/summary.json) | 5 | 0.042% | 1.360 | 1.357 | 8 | 8 | 63.8 |
+| [Medium · Blind](results/comparison/medium/blind/summary.json) | 12 | 0.100% | 8.964 | 2.554 | 26 | 8 | 98.9 |
+| [Medium · Ante](results/comparison/medium/ante/summary.json) | 0 | 0.000% | 0.831 | 0.828 | 7 | 6 | 57.0 |
+| [Large · Blind](results/comparison/large/blind/summary.json) | 7 | 0.058% | 8.389 | 2.373 | 27 | 9 | 96.0 |
+| [Large · Ante](results/comparison/large/ante/summary.json) | 1 | 0.008% | 1.407 | 1.406 | 8 | 8 | 56.5 |
+| [Random](results/comparison/random/summary.json) | 0 | 0.000% | 0.015 | 0.001 | 2 | 1 | 24.5 |
 
 **Medium · Blind** won 12 of 12,000 games, the most at this checkpoint. Each Blind agent cleared more antes per game than its same-size Ante counterpart. The biggest gap was at Medium, with 2.554 versus 0.828. Wins were rare, so the lead in wins alone is weak evidence for choosing a network size.
 
@@ -98,7 +98,7 @@ python -m barlatro.evaluate --random --start 25000000 --episodes 1200 --out runs
 python scripts/compare_sizes.py --models runs/sizes --results runs/evaluation
 ```
 
-Compare win rates, distinct blinds, completed antes and decisions per game. Each size gets a `paired.csv` and `paired.json` with differences by deck, stake and pair. Each agent has its own game records and summary. `summary.csv` lists all six agents. `sizes.csv` compares larger and smaller networks on the same deals, separately for each reward.
+Compare win rates, distinct blinds, completed antes and decisions per game. Each size gets a `paired.csv` and `paired.json` with differences by deck, stake and pair. Each agent has its own game records and summary. `summary.csv` lists all six agents, including per-game averages, maxima and the first seed to match each maximum. `sizes.csv` compares larger and smaller networks on the same deals, separately for each reward.
 
 ## Verify
 

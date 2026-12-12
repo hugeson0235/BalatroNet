@@ -41,3 +41,17 @@ def test_no_comparison_across_different_budgets_or_seeds():
         with pytest.raises(ValueError, match="same"):
             api["validate"]([data, {**data, field: 0}])
     api["validate"]([data, data.copy()])
+
+
+def test_maxima_can_occur_in_different_games():
+    rows = [
+        {"seed": 11, "unique_blinds": 20, "unique_antes": 6},
+        {"seed": 12, "unique_blinds": 9, "unique_antes": 9},
+        {"seed": 13, "unique_blinds": 20, "unique_antes": 4},
+    ]
+    assert api["maxima"](rows) == {
+        "max_unique_blinds": 20,
+        "max_unique_blinds_seed": 11,
+        "max_unique_antes": 9,
+        "max_unique_antes_seed": 12,
+    }
