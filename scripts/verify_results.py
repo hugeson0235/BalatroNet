@@ -55,7 +55,10 @@ def check_averages(report, seen):
         parents = row["parents"]
         sources = {p["sha256"] for p in parents}
         require(len(sources) == len(parents) >= 2, "Invalid average")
-        require(math.isclose(sum(p["weight"] for p in parents), 1.0), "Weights must sum to one")
+        require(
+            math.isclose(sum(p["weight"] for p in parents), 1.0),
+            "Weights must sum to one",
+        )
         for p in parents:
             require(p["weight"] > 0, "Nonpositive weight")
             require(originals.get(p["sha256"]) == p["step"], "Unknown parent policy")
@@ -70,7 +73,10 @@ def check_transfer(report, seen, expected):
     chosen = max(entries, key=lambda row: row["score"])
     require(chosen["checkpoint"] == report["selected"], "Transfer selection mismatch")
     require(chosen["sha256"] == expected, "Wrong transfer weights")
-    require(report.get("selected_sha256", expected) == expected, "Transfer checksum mismatch")
+    require(
+        report.get("selected_sha256", expected) == expected,
+        "Transfer checksum mismatch",
+    )
     for row in entries:
         require(seen.get(row["sha256"]) == row["step"], "Unverified transfer candidate")
         check_score(row, chosen["episodes"], report["weight"])
@@ -78,7 +84,10 @@ def check_transfer(report, seen, expected):
 
 def check_history(history, digest, meta):
     published = history["model"]
-    require(published["sha256"] == digest, "Training report and weights have different digests")
+    require(
+        published["sha256"] == digest,
+        "Training report and weights have different digests",
+    )
     require(published["metadata"] == meta, "Model metadata mismatch")
     seen = {}
     selected = False
@@ -102,7 +111,10 @@ def check_history(history, digest, meta):
             # Only primary actions advance the live games and the training step.
             extra = window.get("alternatives", 0)
             limit = width * window["updates"] if cfg.get("paired_mix") else 0
-            require(isinstance(extra, int) and 0 <= extra <= limit, "Invalid alternate move count")
+            require(
+                isinstance(extra, int) and 0 <= extra <= limit,
+                "Invalid alternate move count",
+            )
             alternatives += extra
             require(window["update"] == computed["updates"], "Training log contains a gap")
             require(window["step"] == initial + window["update"] * width, "Incorrect step")
@@ -116,7 +128,10 @@ def check_history(history, digest, meta):
         if "interruption" in stage:
             stop = stage["interruption"]
             missing = stop["completed_updates"] - computed["updates"]
-            require(stop["archived_updates"] == computed["updates"], "Wrong archive boundary")
+            require(
+                stop["archived_updates"] == computed["updates"],
+                "Wrong archive boundary",
+            )
             require(
                 missing >= 0 and stop["discarded_decisions"] == missing * width,
                 "Incorrect discarded decision count",
@@ -134,7 +149,10 @@ def check_history(history, digest, meta):
         )
         best = -math.inf
         for row in stage["validation"]:
-            require(row["step"] == initial + row["update"] * width, "Invalid validation step")
+            require(
+                row["step"] == initial + row["update"] * width,
+                "Invalid validation step",
+            )
             check_score(row, cfg["validation"], cfg.get("score_win_weight", 8))
             require((row["score"] > best) == row["best"], "Wrong best checkpoint flag")
             best = max(best, row["score"])
@@ -144,7 +162,10 @@ def check_history(history, digest, meta):
                 and stage["name"] == published["stage"]
                 and row["update"] == published["validation_update"]
             ):
-                require(row["step"] == meta["steps"], "Selected model has inconsistent steps")
+                require(
+                    row["step"] == meta["steps"],
+                    "Selected model has inconsistent steps",
+                )
                 selected = True
     if branches or "alternatives" in history["totals"]:
         overall["alternatives"] = branches
@@ -156,19 +177,26 @@ def check_history(history, digest, meta):
     return seen
 
 
-def check_objective(folder, seen):
+def check_trial(folder, seen, parameter):
     trial = json.loads((folder / "trial.json").read_text())
     cfg = trial["settings"]
     digest = hashlib.sha256((folder / "initial.npz").read_bytes()).hexdigest()
-    require(digest == cfg["initial_sha256"], "Wrong starting weights for objective comparison")
+    require(digest == cfg["initial_sha256"], "Wrong starting weights for trial")
     require(seen.get(digest) == cfg["initial_steps"], "Unknown starting checkpoint")
     path = folder / "wins.csv"
-    columns = ["initial", "mix_0", "mix_55", "mix_85"]
+    require(trial.get("parameter", "win_mix") == parameter, "Wrong trial parameter")
+    mixes = trial["mixes"]
+    require(parameter not in cfg and mixes[0] == 0, "Missing control arm")
+    require(all(0.0 <= m <= 1.0 for m in mixes), "Invalid mixture")
+    columns = ["initial"] + [f"mix_{round(m * 100)}" for m in mixes]
+    require(len(set(columns)) == len(columns), "Repeated or indistinguishable mix values")
+    branches = dict.fromkeys(columns[1:], 0)
+    previous = 0
     with path.open() as stream:
         header = stream.readline().strip().split(",")
-        require(header == ["update", "seed", *columns], "Objective CSV header")
+        require(header == ["update", "seed", *columns], "Trial CSV header")
     data = np.loadtxt(path, delimiter=",", dtype=np.int64, skiprows=1, ndmin=2)
-    require(data.shape[1] == len(columns) + 2, "Objective CSV columns")
+    require(data.shape[1] == len(columns) + 2, "Trial CSV columns")
     require(np.isin(data[:, 2:], [0, 1]).all(), "Invalid win indicator")
     require(len(np.unique(data[:, 1])) == len(data), "Repeated development seed")
     offset = 0
@@ -176,18 +204,69 @@ def check_objective(folder, seen):
         n = check["episodes"]
         step = check["update"]
         start = check["first_seed"]
+        require(step > previous, "Trial updates must increase")
         rows = data[offset : offset + n]
-        require(n > 0 and len(rows) == n and (rows[:, 0] == step).all(), "Objective update")
+        require(n > 0 and len(rows) == n and (rows[:, 0] == step).all(), "Trial update")
         require(np.array_equal(rows[:, 1], np.arange(start, start + n)), "Unmatched seeds")
         require(check["results"]["initial"]["sha256"] == digest, "Wrong initial policy")
         for i, name in enumerate(columns):
             result = check["results"][name]
             extra = 0 if i == 0 else step * cfg["envs"] * cfg["horizon"]
-            require(result["step"] == cfg["initial_steps"] + extra, "Objective step")
+            require(result["step"] == cfg["initial_steps"] + extra, "Trial step")
             require(result["wins"] == rows[:, i + 2].sum(), f"Wrong win count for {name}")
+            if parameter == "paired_mix" and i:
+                total = result["alternatives"]
+                capacity = (step - previous) * cfg["envs"] * cfg["horizon"]
+                require(
+                    0 <= total - branches[name] <= capacity,
+                    "Incorrect alternative count",
+                )
+                require((total > 0) == (mixes[i - 1] > 0), "Unexpected paired moves")
+                require(
+                    0 < result["training_games"] <= extra,
+                    "Incorrect training game count",
+                )
+                require(
+                    0 <= result["training_truncations"] <= result["training_games"],
+                    "Incorrect training truncations",
+                )
+                branches[name] = total
+        previous = step
         offset += n
-    require(offset == len(data) > 0, "Missing or extra objective games")
-    print(f"Verified the objective comparison on {offset:,} matched deals")
+    require(offset == len(data) > 0, "Missing or extra trial games")
+    for name, resume in trial.get("resumptions", {}).items():
+        require(name in branches, "Unknown resumed arm")
+        require(
+            any(
+                check["results"][name]["step"] == resume["step"]
+                and check["results"][name]["sha256"] == resume["sha256"]
+                for check in trial["checks"]
+            ),
+            "Unmatched trial resume checkpoint",
+        )
+    print(f"Verified the {parameter} comparison on {offset:,} matched deals")
+
+
+def check_progress(folder, seen):
+    models = json.loads((folder / "models.json").read_text())
+    names = [m["release"] for m in models]
+    require(len(set(names)) == len(names) > 0, "Missing or repeated release")
+    columns = ["seed"] + [f"{name}_{p}" for name in names for p in ("rules", "ppo")]
+    with (folder / "wins.csv").open() as stream:
+        require(stream.readline().strip().split(",") == columns, "Unexpected progress columns")
+        data = np.loadtxt(stream, delimiter=",", dtype=np.int64, ndmin=2)
+    require(data.shape == (models[0]["episodes"], len(columns)), "Missing release games")
+    require(np.isin(data[:, 1:], [0, 1]).all(), "Invalid win indicator")
+    seeds = np.arange(21_000_000, 21_000_000 + len(data))
+    require(np.array_equal(data[:, 0], seeds), "Unmatched release seeds")
+    for i, model in enumerate(models):
+        require(
+            seen.get(model["policy_sha256"]) == model["decisions"], "Unknown release checkpoint"
+        )
+        require(model["episodes"] == len(seeds), "Mismatched release sample sizes")
+        require(data[:, 1 + 2 * i].sum() == model["rules"], "Wrong release rules count")
+        require(data[:, 2 + 2 * i].sum() == model["wins"], "Wrong release win count")
+    print(f"Verified {len(names)} releases on {len(data):,} matched deals")
 
 
 def check_breakdown(report, scores):
@@ -201,12 +280,18 @@ def check_breakdown(report, scores):
         encounters += n
         losses += lost
     require(encounters == report["actions"]["SelectBlind"], "Blind encounter tally mismatch")
-    require(losses == len(scores) - scores[:, 3].sum() - scores[:, 5].sum(), "Loss tally mismatch")
+    require(
+        losses == len(scores) - scores[:, 3].sum() - scores[:, 5].sum(),
+        "Loss tally mismatch",
+    )
 
 
 def check_snapshot(info, digest):
     path = ROOT / info["file"]
-    require(hashlib.sha256(path.read_bytes()).hexdigest() == info["sha256"], "Snapshot checksum")
+    require(
+        hashlib.sha256(path.read_bytes()).hexdigest() == info["sha256"],
+        "Snapshot checksum",
+    )
     with np.load(path, allow_pickle=False) as arrays:
         state, _, _ = read_manifest(arrays)
         require(state["current_digest"] == digest, "Snapshot does not contain this policy")
@@ -232,7 +317,8 @@ def check_evaluation(path, digest, meta):
         f = path.parent / (agent + ".csv")
         with f.open() as stream:
             require(
-                stream.readline().strip() == "seed,blinds,ante,won,length,truncated", "CSV header"
+                stream.readline().strip() == "seed,blinds,ante,won,length,truncated",
+                "CSV header",
             )
         scores = np.loadtxt(f, delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
         require(scores.shape == (n, 6), f"Wrong dimensions in {f}")
@@ -240,14 +326,18 @@ def check_evaluation(path, digest, meta):
         require((scores[:, 1:3] >= 0).all(), "Negative score")
         require(np.isin(scores[:, [3, 5]], [0, 1]).all(), "Invalid outcome")
         require(
-            np.all((scores[:, 4] > 0) & (scores[:, 4] <= record["max_steps"])), "Invalid length"
+            np.all((scores[:, 4] > 0) & (scores[:, 4] <= record["max_steps"])),
+            "Invalid length",
         )
         compare(record["agents"][agent], summarize(scores), f"{path.parent.name}/{agent}")
         if "breakdown" in record:
             check_breakdown(record["breakdown"][agent], scores)
         rows[agent] = scores
     if "action_log" in record:
-        require(record["action_log"]["action_version"] == ACTION_VERSION, "Action version mismatch")
+        require(
+            record["action_log"]["action_version"] == ACTION_VERSION,
+            "Action version mismatch",
+        )
         load_actions(path.parent, record)
     delta = rows["ppo"] - rows["rules"]
     compare(record["paired_blind_gain"], paired_gain(delta[:, 1]), "Paired blinds")
@@ -262,7 +352,9 @@ def main():
     print("Policy SHA256", digest)
     history = json.loads((RESULTS / "history.json").read_text())
     seen = check_history(history, digest, meta)
-    check_objective(RESULTS / "objective", seen)
+    check_trial(RESULTS / "objective", seen, "win_mix")
+    check_trial(RESULTS / "paired", seen, "paired_mix")
+    check_progress(RESULTS / "progress", seen)
     if "snapshot" in history:
         check_snapshot(history["snapshot"], digest)
     evaluations = sorted(RESULTS.glob("*/evaluation.json"))

@@ -1,0 +1,196 @@
+{
+  "source_revision": "2fa09aa0dd604673d3531d880c5b381275bc326a",
+  "parameter": "paired_mix",
+  "resumptions": {
+    "mix_0": {
+      "step": 164626432,
+      "sha256": "3ac4921d2ee1729a023bafb6da2300a42cb815eebcc17c5b2e78e53f1b2c63c3"
+    }
+  },
+  "settings": {
+    "seed": 1176042,
+    "cuda_graph": false,
+    "envs": 256,
+    "horizon": 128,
+    "threads": 1,
+    "minibatch": 4096,
+    "epochs": 4,
+    "gamma": 0.997,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "learning_rate": 0.00013,
+    "entropy": 0.004,
+    "target_kl": 0.018,
+    "win_bonus": 0.0,
+    "win_mix": 0.9,
+    "win_lambda": 0.98,
+    "win_warmup": 0,
+    "score_win_weight": 128.0,
+    "eval_every": 64,
+    "validation": 512,
+    "validation_start": 20040000,
+    "device": "cpu",
+    "hardware": "CPU",
+    "torch": "2.14.1+cpu",
+    "numpy": "2.5.5",
+    "python": "3.14.10",
+    "action_version": 3,
+    "policy_format": 4,
+    "features": 2656,
+    "initial_steps": 160432128,
+    "initial_sha256": "ec8e6cea8f42eff9228f64bdd20cef166dfce8755fb8d3e73d90fe101caeed83",
+    "parameters": 394951
+  },
+  "mixes": [
+    0.0,
+    0.18,
+    0.45
+  ],
+  "validation_initial_sha256": "b171d11362b16121765cca002ecc1f8e8c94fce0b921c2c64e557d0a4db7ec28",
+  "checks": [
+    {
+      "update": 64,
+      "first_seed": 22980000,
+      "episodes": 4096,
+      "results": {
+        "initial": {
+          "sha256": "ec8e6cea8f42eff9228f64bdd20cef166dfce8755fb8d3e73d90fe101caeed83",
+          "step": 160432128,
+          "wins": 3229
+        },
+        "mix_0": {
+          "sha256": "8b92b5b1b0a688b9c07288cd5e984a5994f02ee64169ac124ae218683023b6a4",
+          "step": 162529280,
+          "wins": 3202,
+          "training_truncations": 0,
+          "alternatives": 0,
+          "training_games": 9662
+        },
+        "mix_18": {
+          "sha256": "c5bfdb3ffe51df6a6a7f9a7e46d84115d8099f362e2414175d26e21fa3ca74be",
+          "step": 162529280,
+          "wins": 3364,
+          "training_truncations": 0,
+          "alternatives": 545547,
+          "training_games": 9383
+        },
+        "mix_45": {
+          "sha256": "12b1f415f4993f13dfc04f29d16b00d2fb9673e9e2233a61c8d42fa089945fe1",
+          "step": 162529280,
+          "wins": 3291,
+          "training_truncations": 0,
+          "alternatives": 496931,
+          "training_games": 9340
+        }
+      }
+    },
+    {
+      "update": 128,
+      "first_seed": 22990000,
+      "episodes": 4096,
+      "results": {
+        "initial": {
+          "sha256": "ec8e6cea8f42eff9228f64bdd20cef166dfce8755fb8d3e73d90fe101caeed83",
+          "step": 160432128,
+          "wins": 3326
+        },
+        "mix_0": {
+          "sha256": "3ac4921d2ee1729a023bafb6da2300a42cb815eebcc17c5b2e78e53f1b2c63c3",
+          "step": 164626432,
+          "wins": 3318,
+          "training_truncations": 0,
+          "alternatives": 0,
+          "training_games": 19246
+        },
+        "mix_18": {
+          "sha256": "9cc95804051f3b11402d987cf407f5a5b7990dcb4a9ea61503f5d9a324102e58",
+          "step": 164626432,
+          "wins": 3376,
+          "training_truncations": 0,
+          "alternatives": 1054724,
+          "training_games": 18784
+        },
+        "mix_45": {
+          "sha256": "d526b3a58ab3d9ddb0cfea6fa90ef692cb0105117e92af987fa265d22a64ae18",
+          "step": 164626432,
+          "wins": 3220,
+          "training_truncations": 0,
+          "alternatives": 937592,
+          "training_games": 18762
+        }
+      }
+    },
+    {
+      "update": 192,
+      "first_seed": 23000000,
+      "episodes": 4096,
+      "results": {
+        "initial": {
+          "sha256": "ec8e6cea8f42eff9228f64bdd20cef166dfce8755fb8d3e73d90fe101caeed83",
+          "step": 160432128,
+          "wins": 3318
+        },
+        "mix_0": {
+          "sha256": "3980f6deeda7a714ed42d216d11c4b4e25638f872e425d931c7f45bb62187e9a",
+          "step": 166723584,
+          "wins": 3353,
+          "training_truncations": 1,
+          "alternatives": 0,
+          "training_games": 28666
+        },
+        "mix_18": {
+          "sha256": "e8abe5d6c68b53edd3673cfa7e5b4d66ca57c0182c654b808fed99addbb151ed",
+          "step": 166723584,
+          "wins": 3342,
+          "training_truncations": 0,
+          "alternatives": 1566326,
+          "training_games": 27936
+        },
+        "mix_45": {
+          "sha256": "a98a27a53a30adeb5f15ab67f70d0af6a2cd68387a9d66196602c60e07c100e3",
+          "step": 166723584,
+          "wins": 3170,
+          "training_truncations": 0,
+          "alternatives": 1366098,
+          "training_games": 27889
+        }
+      }
+    },
+    {
+      "update": 256,
+      "first_seed": 23010000,
+      "episodes": 8192,
+      "results": {
+        "initial": {
+          "sha256": "ec8e6cea8f42eff9228f64bdd20cef166dfce8755fb8d3e73d90fe101caeed83",
+          "step": 160432128,
+          "wins": 6573
+        },
+        "mix_0": {
+          "sha256": "91390c83e7b3e17576f0e288abd75d6efc491fb25d4eb92e079b4786d7eafeb3",
+          "step": 168820736,
+          "wins": 6815,
+          "training_truncations": 1,
+          "alternatives": 0,
+          "training_games": 37888
+        },
+        "mix_18": {
+          "sha256": "a8067a40853e569785ed9e89492e85d0d2f5b46bfb3ecd5a4cbc0622ddb3c56c",
+          "step": 168820736,
+          "wins": 6803,
+          "training_truncations": 0,
+          "alternatives": 2067963,
+          "training_games": 37041
+        },
+        "mix_45": {
+          "sha256": "1b073ab3a8b758a014c84047240b03b0da36637bb1ee4a96a17b4286c18d784f",
+          "step": 168820736,
+          "wins": 6292,
+          "training_truncations": 0,
+          "alternatives": 1795452,
+          "training_games": 37062
+        }
+      }
+    }
+  ]
+}
