@@ -1,0 +1,42 @@
+{
+  "blind": {
+    "update": 128,
+    "decisions": 3932160,
+    "per_pair_decisions": 32768,
+    "initial_weights_sha256": "50cfad03b9138cdb98482c3484c8ce776b0311fe3caef8ed9ac30723a11ef5b8",
+    "initial_observation_sha256": "edf7b344621f24d4c64ef61dc7a31bf64fcbb2a4e6d626c85054d09040ed2f43",
+    "policy_sha256": "472b7c40bce661f4d22eedd0563a47bf9c9ad0c83aafbe57cd678e6a29ccd6ff",
+    "resume_sha256": "7f24d067c567d368950a34ff7c272118efe0c18cb99f325d535eb5a0f6c2049f",
+    "episodes": 54410,
+    "wins": 4,
+    "truncated": 0,
+    "blinds": 277066,
+    "unique_blinds": 276923,
+    "bosses": 75092,
+    "unique_antes": 75054,
+    "reward": 276923,
+    "withheld_blind_repeats": 143,
+    "withheld_ante_repeats": 38,
+    "sort_or_swap_decisions": 1199278
+  },
+  "ante": {
+    "update": 128,
+    "decisions": 3932160,
+    "per_pair_decisions": 32768,
+    "initial_weights_sha256": "50cfad03b9138cdb98482c3484c8ce776b0311fe3caef8ed9ac30723a11ef5b8",
+    "initial_observation_sha256": "edf7b344621f24d4c64ef61dc7a31bf64fcbb2a4e6d626c85054d09040ed2f43",
+    "policy_sha256": "4ad588749f3ac5f9f0e58e6e27707a29c03da366bdd99bc58eed24753f038f8c",
+    "resume_sha256": "11be022b67ddfb14b2cbb2e54be1394ee637ed7ac2cf84c3402a44b1a7c39453",
+    "episodes": 11980,
+    "wins": 0,
+    "truncated": 0,
+    "blinds": 531,
+    "unique_blinds": 531,
+    "bosses": 6,
+    "unique_antes": 6,
+    "reward": 6,
+    "withheld_blind_repeats": 0,
+    "withheld_ante_repeats": 0,
+    "sort_or_swap_decisions": 3831392
+  }
+}

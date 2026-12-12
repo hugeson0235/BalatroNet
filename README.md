@@ -15,9 +15,20 @@ Each run remembers which slots it has cleared. Suppose the agent beats the Ante 
 
 Losing, skipping and shopping pay zero. A boss clear can pay at most one point. A win is recorded at the Ante 8 boss and play continues into endless mode with `end_on_win=False`. A new game starts with an empty record.
 
-## What we measure
+## First matched comparison
 
-The primary comparison uses the same number of training decisions and the same evaluation seeds. We report Ante 8 wins, distinct blinds cleared, completed antes and game length. Results are grouped by deck and stake. [See the comparison design](METHOD.md#evaluation-and-reproducibility).
+Each policy trained for **3,932,160 decisions** on CPU. The table covers the same 480 evaluation games at update 128, four per deck and stake. All games finished. These are early progress checks.
+
+| Reward | Mean distinct blinds | Mean completed antes | Mean decisions per game | Wins |
+|---|---:|---:|---:|---:|
+| [Blind](models/blind/latest.npz) | 9.069 | 2.581 | 87.6 | 0 |
+| [Ante](models/ante/latest.npz) | 0.160 | 0.004 | 1,825.1 | 0 |
+
+The blind policy cleared 8.91 more distinct blinds per game at this checkpoint. The ante policy spent 97.4% of its training decisions sorting or swapping and earned only six points in training. Neither policy won in this evaluation sample.
+
+[Matched results](results/progress) · [Training logs](results/training) · [Resumable snapshots](models) · [Comparison design](METHOD.md#evaluation-and-reproducibility)
+
+Use `--models models` in the comparison command below to evaluate these checkpoints, or `--resume models` in the paired trainer to continue both policies.
 
 ## Matched training
 
@@ -60,18 +71,15 @@ To train one objective by itself, use `python -m barlatro.train --reward ante --
 
 ## Evaluate matched games
 
-Use the same seed and a multiple of 120 games for balanced comparisons. The sample below runs ten games per pair. Long sequences of free moves can make a full-game evaluation slow. You can train without intermediate evaluation using `--validation-games 0`.
+Use a multiple of 120 games for balanced comparisons. This example runs ten games per deck–stake pair with each agent. The command checks that the two checkpoints have equal decision counts and the same training settings apart from the reward. It then assigns identical deals to both agents and the random baseline.
 
 ```bash
-for objective in blind ante
-do
-  python -m barlatro.evaluate --model "runs/paired/$objective/latest.npz" \
-    --start 25000000 --episodes 1200 --out "runs/evaluation/$objective"
-done
-python -m barlatro.evaluate --random --start 25000000 --episodes 1200 --out runs/evaluation/random
+python -m barlatro.compare --models runs/paired --start 25000000 --episodes 1200 --random --out runs/evaluation
 ```
 
-Each report contains `games.csv` and a `summary.json` broken down by deck, stake and pair. Compare wins, distinct blinds and completed antes at the same training budget. Training points have different meanings in the two experiments.
+Each policy gets a `games.csv` and a `summary.json`. The combined `paired.csv` and `paired.json` report differences overall and by deck, stake and pair. Positive differences mean the measured quantity was greater with the blind reward. Training points have different meanings in the two experiments.
+
+Long sequences of free moves can make a full-game evaluation slow. You can train without intermediate evaluation using `--validation-games 0`.
 
 ## Inspect and verify
 

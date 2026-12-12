@@ -160,3 +160,11 @@ The agent samples from its learned probabilities during evaluation. Each game us
 A model stores its weights, reward objective and configuration. A training snapshot also contains Adam moments, optimizer steps, learning rate, NumPy generator state, episode counters and actions of unfinished games. The trainer replays every unfinished game and verifies digests of both observations and reward histories before continuing. The current network has no stochastic PyTorch layers. Sampling and minibatch shuffling use the saved NumPy generator.
 
 We report distinct blinds cleared and distinct antes completed alongside raw clears, maximum ante reached, wins, decisions and interruptions. Ante reached and antes completed differ. A game lost to the Ante 4 boss normally reached Ante 4 and completed three antes. A 95% Wilson interval describes finite-sample uncertainty in a win fraction. It does not measure variation between independently initialized training runs.
+
+## Interpreting the paired report
+
+The [comparison code](python/barlatro/compare.py) checks that both agents trained for the same number of decisions. It matches each game by seed, deck and stake. Every difference is the result with blind rewards minus the result with ante rewards. Win differences are fractions. Multiply by 100 to express them in percentage points.
+
+The report separates games won by both agents, by just one and by neither. The approximate 95% interval for the win difference uses two 97.5% Wilson intervals for the two exclusive win categories. Subtracting opposite endpoints provides a conservative interval even when no games are won. The two-sided exact McNemar test uses the number of games won by just one agent. An individual subgroup can have few wins, and the many deck and stake summaries are exploratory. These intervals describe game sampling, with one training seed.
+
+The [voucher replay test](tests/test_rewards.py) reproduces a complete recorded sequence that purchases both Hieroglyph and Petroglyph. Its 20 blind clears include two full revisits, giving 14 distinct slots and four distinct boss antes. Each policy would receive its corresponding count over that trajectory. The fixture is for tests only.
