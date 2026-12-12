@@ -1,6 +1,5 @@
-//! One reward per milestone for the entire run, including endless play.
-//! A boss slot is the completion of its ante, so the two event streams
-//! share one set. The boss name can change when revisiting a slot.
+//! Track distinct clears for statistics throughout endless play.
+//! Only new slots up to and including the first victory receive credit.
 use jackdaw_core::state::BlindSlot;
 use jackdaw_env::reward::Transition;
 
@@ -9,6 +8,8 @@ pub struct Clears {
     pub marks: Vec<(i64, BlindSlot)>,
     pub antes: usize,
     pub bosses: usize,
+    pub paid: usize,
+    pub won: bool,
 }
 
 impl Clears {
@@ -16,6 +17,8 @@ impl Clears {
         self.marks.clear();
         self.antes = 0;
         self.bosses = 0;
+        self.paid = 0;
+        self.won = false;
     }
 
     fn first(&mut self, ante: i64, slot: BlindSlot) -> (bool, bool) {
@@ -29,7 +32,21 @@ impl Clears {
         (true, boss)
     }
 
-    pub fn record(&mut self, t: &Transition) -> Result<(bool, bool), String> {
+    fn award(&mut self, first: bool, victory: bool) -> (bool, bool) {
+        let paid = first && !self.won;
+        let bonus = victory && !self.won;
+        self.paid += usize::from(paid);
+        self.won |= victory;
+        (paid, bonus)
+    }
+
+    pub fn record(&mut self, t: &Transition) -> Result<(bool, bool, bool, bool), String> {
+        let (first, boss) = self.milestone(t)?;
+        let (paid, bonus) = self.award(first, t.run_won());
+        Ok((first, boss, paid, bonus))
+    }
+
+    fn milestone(&mut self, t: &Transition) -> Result<(bool, bool), String> {
         if !t.blind_beaten() {
             return Ok((false, false));
         }
@@ -52,6 +69,20 @@ impl Clears {
 mod tests {
     use super::*;
     use BlindSlot::{Big, Boss, Small};
+
+    #[test]
+    fn award_the_winning_blind_then_never_pay_again() {
+        let mut b = Clears::default();
+        assert_eq!(b.award(true, false), (true, false));
+        assert_eq!(b.award(false, false), (false, false));
+        assert_eq!(b.award(true, true), (true, true));
+        assert_eq!(b.award(true, false), (false, false));
+        assert_eq!(b.award(false, true), (false, false));
+        assert_eq!((b.paid, b.won), (2, true));
+        b.reset();
+        assert_eq!((b.paid, b.won), (0, false));
+        assert_eq!(b.award(false, true), (false, true));
+    }
 
     #[test]
     fn vouchers_can_revisit_slots_in_any_order() {

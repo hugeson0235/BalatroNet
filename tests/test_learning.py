@@ -14,7 +14,8 @@ def test_all_pair_defaults():
     assert cfg.clip == 0.2
     assert cfg.envs == 240
     assert cfg.horizon == 128
-    assert cfg.envs * cfg.horizon // 120 == 256
+    assert cfg.envs * cfg.horizon // 15 == 2048
+    assert cfg.curriculum_updates == 32768
 
 
 def test_ragged_probability_and_gradient():

@@ -1,65 +1,37 @@
 # How BalatroNet learns
 
-The agent learns from its own games in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). Each of six PyTorch policies plays all 15 decks at all eight stakes. There is no other player to imitate. The agent starts from random weights with an empty Adam optimizer and newly dealt games. No teacher games, opening book, hand recommendations or Joker rankings are loaded.
+Each model learns from the actions it samples in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). The three models have separate weights and optimizers. Each begins with fresh games, the same training seeds and the same schedule. A decision is one simulator action, such as playing a hand, buying a Joker or swapping two cards.
 
-## One update in plain language
+## First clears and victory
 
-A **decision** is one action. Playing five cards together counts once, just like buying a Joker, discarding a set of cards or swapping two cards. A **pair** is a deck together with a stake. A **slot** is one simulator instance. The agent uses the same neural network in every slot.
+For each live game we remember every cleared pair of ante number and blind slot. The slot is Small, Big or Boss, taken immediately before a successful clear. The boss's identity does not affect the key. On every transition the simulator checks whether the slot is new and whether this action earned the first victory. It then adds both payments before closing the reward window. A later return to Ante 8 cannot reopen it. The next fresh game resets both records.
 
-| Where experience comes from | Decisions in one update |
+| Event in a run | Reward |
 |---|---:|
-| One Red Deck, White Stake slot | 128 |
-| A second Red Deck, White Stake slot | 128 |
-| Red Deck, White Stake total | 256 |
-| Painted Deck, Gold Stake total | 256 |
-| All 120 pairs | 30,720 |
+| Clear Small on Ante 2 for the first time | 0.01 |
+| Skip Big | 0 |
+| Beat the Ante 2 boss | 0.01 |
+| Play Ante 2 Small again after Hieroglyph | 0 |
+| Clear the previously skipped Big on Ante 2 | 0.01 |
+| Clear another boss at the same ante number | 0 |
+| Beat the Ante 8 boss for the first win | 1.01 |
+| Clear a new blind on Ante 9 | 0 |
 
-Suppose a game ends after decision 50. Its slot starts another game on the same deck and stake for the remaining 78 decisions. Suppose a different game is still going at 128. That one continues after the network update. Equal amounts of practice can produce different numbers of finished games.
+A win leaves the game active. Only an actual episode boundary stops GAE from bootstrapping. We track subsequent distinct clears for statistics. The learner receives zero reward from them. The [voucher test](tests/test_rewards.py) checks 20 clears including six repeats, for 0.14 reward. The [victory test](tests/test_curriculum.py) checks the winning action and resuming the game after victory.
 
-**Proximal Policy Optimization with clipping (PPO-Clip)** is the training algorithm. The policy assigns a probability to each move. A critic predicts the future reward. After a batch of games, PPO makes moves with better-than-expected outcomes more probable and weakens moves that went worse than expected. Its clipping rule reduces the incentive for a large change based on a single batch.
+## White-to-Gold curriculum
 
-Section 5 of the [original PPO paper](https://arxiv.org/abs/1707.06347) describes truncated [Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438) as an option for estimating advantages. PPO-Clip can also use other estimators.
+Let $u$ be the count of completed PPO updates and $U=32768$. Before collecting the next rollout, set $p=\min(1,u/(U-1))$. For stake index $k$ from zero through seven, the weight is
 
-**Generalized Advantage Estimation (GAE)** estimates how much better or worse a decision went than the critic predicted. A Joker bought in the shop can contribute to a clear several decisions later. GAE passes some of that later surprise back through the earlier decisions. Repeated experience with different choices helps the policy learn which effects persist.
+$$
+w_k(p)=\binom{7}{k}p^k(1-p)^{7-k}.
+$$
 
-For a small numerical example, suppose the critic predicted 0.60 points before a move. The agent earns no immediate reward, but the next state's predicted return is 0.70. With a 0.99 discount the one-step surprise is $0 + 0.99 \times 0.70 - 0.60 = 0.093$. If the next step has an estimated advantage of 0.20, GAE adds $0.99 \times 0.95 \times 0.20$. The resulting advantage is about 0.2811. This estimate affects the update. The game still gave zero immediate reward.
+The indices correspond to White, Red, Green, Black, Blue, Purple, Orange and Gold. The weights sum to one. The expected zero-based stake index is $7p$. At the midpoint the weights are the seventh row of binomial coefficients divided by 128.
 
-## How the two rewards work
+[The scheduler](python/barlatro/curriculum.py) divides the cumulative probability range into 16 equal intervals. Each deck receives one quantile in every interval. The 15 deck offsets rotate within each interval at each update, distributing rounding error without consuming policy randomness. The result approximates each target stake weight to within one slot globally and within one slot for any deck. All 240 lanes start on White.
 
-Each network size has two independently trained policies. Within a size they start with identical random weights and empty optimizers. Across sizes the random seed is the same but the parameter shapes and the weights differ. They see the same first games and consume the same initial stream of sampling uniforms. They can follow different trajectories as soon as the updates change their probabilities. No gradients or experience are shared.
-
-For every game we maintain a set of cleared slots. The key is the ante number immediately **before** the clear and the slot Small, Big or Boss. Jackdaw reports a clear when a hand finishes the round and the game enters round evaluation. On a clear we test for membership and then insert the key. A skipped blind never enters the set.
-
-- The **blind policy** receives one point if the slot was new.
-- The **ante policy** receives one point if the slot was new and it was the Boss. A distinct boss slot is exactly one completed ante.
-- Other decisions have reward zero. This includes the second clear of a slot, new hands within an unfinished round, purchases, skips and losses.
-
-For example, consider the following sequence. Each column describes the reward that its policy would receive if it took the same actions.
-
-| Event | Blind reward | Ante reward |
-|---|---:|---:|
-| Clear Small on Ante 2 | 1 | 0 |
-| Skip Big on Ante 2 | 0 | 0 |
-| Beat Boss on Ante 2 and enter Ante 3 | 1 | 1 |
-| Redeem Hieroglyph and return to Ante 2 | 0 | 0 |
-| Clear Small again on Ante 2 | 0 | 0 |
-| Clear Big for the first time on Ante 2 | 1 | 0 |
-| Beat another Boss on Ante 2 | 0 | 0 |
-| Beat the Ante 3 Boss for the first time | 1 | 1 |
-
-Petroglyph behaves identically for credit. Neither voucher erases a clear. Replacing a boss, rerolling it or buying items leaves the record intact. An ante below one is tracked by its actual number. No threshold based on the highest ante or the last round is used. This matters when a previously skipped slot is still available to earn its first point.
-
-Each game has its own record. The simulator reconstructs it from the actions of a saved game and checks the reconstructed records against a SHA-256 digest. A new episode clears the record. The credited keys and both reward events are excluded from the observation, so the two policies receive the same type of input. The policy has no separate memory of which slots were previously paid.
-
-The Ante 8 boss marks a win. With `end_on_win=False`, play continues into endless mode, with the same first-clear rule. The win counts once per game even if the agent loses later. A simulator truncation or an empty legal action set is reported as a truncation. Training adds no limit on turns, swaps or free moves.
-
-A point for a Small blind gives the first agent feedback within a round. The second policy may play many games before its first reward. Both can improve or regress. We keep the learning settings fixed and compare their behavior in common units.
-
-## How we distribute the experience
-
-Each parallel simulator instance stays on its own deck and stake between games. For lane index $i$ starting at zero the deck is $1+(i\bmod 15)$ and the stake is $1+(i\bmod 8)$. Since 15 and 8 have no common factor, the first 120 lanes visit every pair exactly once. Another 120 lanes give each pair a second independent game.
-
-The default rollout contains 240 lanes times 128 decisions, or 30,720 decisions. That gives **256 decisions per deck and stake per update**. A rollout boundary is just the time to update the model. A game in progress continues from the same state afterward. When a game ends, its lane immediately starts another game on the same deck and stake with a different seed. Long games reduce the number of completed episodes on a lane. For evaluation we instead assign an equal number of whole games to each pair.
+Only a newly started game takes the scheduled stake. No ongoing game resets when the schedule changes. Each deck retains 16 slots and contributes exactly 2,048 decisions per update, or **67,108,864 decisions** over the full schedule. Each update records the theoretical weights, planned slot counts and actual decision counts by stake. Long games can make actual exposure lag the planned weights.
 
 ## What the network sees
 
@@ -97,7 +69,7 @@ The state encoder combines numeric observations, the legal-type mask, a blind em
 
 At each decision we store visible inputs, legal types, the complete target group for the sampled type, the chosen index, the old joint log probability, the old value estimate and the resulting reward. Only freshly sampled rollouts are used for policy updates.
 
-Let $d_t$ indicate a terminal or truncated game, $r_t$ the first-clear reward for the chosen objective and $\gamma$ the discount. Generalized advantage estimation uses
+Let $d_t$ indicate a terminal or truncated game, $r_t$ the immediate reward and $\gamma$ the discount. Generalized advantage estimation uses
 
 $$
 \delta_t=r_t+\gamma(1-d_t)V(s_{t+1})-V(s_t)
@@ -149,40 +121,16 @@ A build compiled with AVX2 can score complete groups of targets using a Rust imp
 
 The scorer uses the exact zeros of the input features to skip multiplications by zero. Every legal target still goes through the network. The CPU gradient uses the joint action log probability and the entropy of the legal distributions. Portable CPU builds and CUDA use the standard PyTorch implementation. We test forward scores and gradients against PyTorch. Small differences in floating-point rounding can change sampled trajectories over many updates.
 
+
 ## Evaluation and reproducibility
 
-All six agents train for the same number of decisions per deck–stake pair. Evaluation assigns an equal number of game seeds to each pair. We compare the policies at the same update to keep decision counts equal. The random baseline samples a legal action type and then a legal target uniformly.
+The [comparison](python/barlatro/compare.py) checks training settings and decision counts. Evaluation gives each deck–stake pair the same number of games. Models sample actions on the same seeds using uniforms keyed by game seed and decision number. The random baseline samples a legal action type and then a legal target uniformly. A new seed replaces a completed game immediately.
 
-| Purpose | First seed | Games per pair |
-|---|---:|---:|
-| Quick progress checks | 23,000,000 | 4 |
-| Larger comparisons during training | 24,000,000 | 100 |
-| Final held-out comparison | 38,000,000 | 1,000 |
+Win rates have 95% Wilson intervals. Each paired report measures the larger model minus the smaller one on the same deals. It uses an exact McNemar test on the games that only one agent won. For other metrics, the size summary subtracts within deal before computing the mean and a normal approximation to its 95% interval. These exploratory intervals describe variability across game seeds with one training seed.
 
-The sample sizes above are the targets for completed-game evaluations. Every report states how many games finished. Slow behavior such as repeated sorting is itself an outcome. We also measure how often games advance and how many first clears occur per fixed number of training decisions. A training update that ends during a long game never awards a win, a loss or a fresh set of rewards just because the update finished.
+Training snapshots contain model weights, Adam moments, the current learning rate, random generator state, curriculum update, live deck and stake IDs, episode counters and the action history of each unfinished game. Replay reconstructs these games and verifies both observations and credit histories. The [independent verifier](python/barlatro/replay.py) checks traces using the upstream Jackdaw Python extension.
 
-Each agent samples from its learned probabilities during evaluation. Completed evaluation slots can take new games immediately. Every new seed starts at decision zero, independent of the duration of previous games. Each game uses a deterministic stream keyed by seed and decision number (stream 85307). Small floating-point differences between devices and versions can change trajectories. The trace verifier independently replays the selected moves in Jackdaw and rebuilds the reward record from pre-action ante numbers and slots.
-
-A model stores its weights, reward objective and configuration. A training snapshot also contains Adam moments, optimizer steps, learning rate, NumPy generator state, episode counters and actions of unfinished games. The trainer replays every unfinished game and verifies digests of both observations and reward histories before continuing. The current network has no stochastic PyTorch layers. Sampling and minibatch shuffling use the saved NumPy generator.
-
-Every training update records the largest distinct blind count, distinct ante count and ante number reached across all game states seen in that update, including unfinished games. These maxima can occur in different games. Training averages use only games that finished. Evaluation summaries include a seed for each maximum.
-
-We report distinct blinds cleared and distinct antes completed alongside raw clears, maximum ante reached, wins, decisions and interruptions. Ante reached and antes completed differ. A game lost to the Ante 4 boss normally reached Ante 4 and completed three antes. A 95% Wilson interval describes finite-sample uncertainty in a win fraction. It does not measure variation between independently initialized training runs.
-
-## Interpreting the paired report
-
-The [comparison code](python/barlatro/compare.py) checks that both agents trained for the same number of decisions. It matches each game by seed, deck and stake. Every difference is the result with blind rewards minus the result with ante rewards. Win differences are fractions. Multiply by 100 to express them in percentage points.
-
-The report separates games won by both agents, by just one and by neither. The approximate 95% interval for the win difference uses two 97.5% Wilson intervals for the two exclusive win categories. Subtracting opposite endpoints provides a conservative interval even when no games are won. The two-sided exact McNemar test uses the number of games won by just one agent. An individual subgroup can have few wins, and the many deck and stake summaries are exploratory. These intervals describe game sampling, with one training seed.
-
-### Comparing widths
-
-[The size comparison](scripts/compare_sizes.py) matches each model file to its evaluation by SHA-256. It checks the training settings, decision counts, game order, seed range and sampling stream. Within each reward objective, it compares Medium with Small, Large with Small and Large with Medium. All differences here are **larger minus smaller**. For example, a negative difference in decisions means the larger policy played shorter games.
-
-Win differences use the same conservative interval and exact paired test as the reward comparison. For distinct clears and decisions, we subtract within each matched game, take the average difference and report an approximate 95% interval of the mean using 1.96 standard errors. These are exploratory comparisons across six trained policies. The intervals do not account for multiple comparisons or variation across training seeds.
-
-[The training chart](scripts/plot_training.py) counts first clears per 1,000 decisions, including decisions in unfinished games. Each point averages up to the stated number of preceding updates including the current one. Sorting or swapping consumes one decision. The bottom row shows what fraction of all decisions the agents spend on these moves. This helps distinguish clearing more blinds per game from clearing them more efficiently.
-
-### Checking the reward record
-
-The [voucher replay test](tests/test_rewards.py) reproduces a complete recorded sequence that purchases both Hieroglyph and Petroglyph. Its 20 blind clears include two full revisits, giving 14 distinct slots and four distinct boss antes. Each policy would receive its corresponding count over that trajectory. The fixture is for tests only.
+```bash
+python -m barlatro.evaluate --model runs/bernstein/small/latest.npz --episodes 1 --trace runs/example.jsonl
+python -m barlatro.replay runs/example.jsonl
+```

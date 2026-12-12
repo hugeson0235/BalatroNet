@@ -1,4 +1,4 @@
-"""Compare the two reward objectives on identical game seeds at equal training budgets."""
+"""Compare network sizes on identical game seeds at equal training budgets."""
 
 import argparse
 import csv
@@ -43,15 +43,15 @@ def _bounds(count, n):
     return max(0.0, mid - half), min(1.0, mid + half)
 
 
-def paired(blind, ante):
-    """Paired differences are always the blind objective minus the ante objective."""
-    n = len(blind)
-    if not n or n != len(ante):
+def paired(larger, smaller):
+    """Paired differences are always the larger network minus the smaller network."""
+    n = len(larger)
+    if not n or n != len(smaller):
         raise ValueError("Expected matched nonempty sets of games")
     seen = set()
     both = left = right = 0
     totals = {k: 0 for k in ("unique_blinds", "unique_antes", "ante", "steps")}
-    for b, a in zip(blind, ante, strict=True):
+    for b, a in zip(larger, smaller, strict=True):
         if b["seed"] != a["seed"] or b["game"] != a["game"]:
             raise ValueError("Expected matched seeds, decks and stakes in the same order")
         if b["seed"] in seen:
@@ -66,33 +66,33 @@ def paired(blind, ante):
     lo2, hi2 = _bounds(right, n)
     return {
         "games": n,
-        "blind_wins": both + left,
-        "ante_wins": both + right,
+        "larger_wins": both + left,
+        "smaller_wins": both + right,
         "both": both,
-        "blind_only": left,
-        "ante_only": right,
+        "larger_only": left,
+        "smaller_only": right,
         "neither": n - both - left - right,
         "win_difference": (left - right) / n,
         "win_difference_95": [lo1 - hi2, hi1 - lo2],
         "discordance_p": discordance_p(left, right),
         **{k + "_difference": v / n for k, v in totals.items()},
         "truncated_pairs": sum(
-            bool(x["truncated"] or y["truncated"]) for x, y in zip(blind, ante, strict=True)
+            bool(x["truncated"] or y["truncated"]) for x, y in zip(larger, smaller, strict=True)
         ),
     }
 
 
-def save_paired(out, blind, ante, **metadata):
+def save_paired(out, larger, smaller, **metadata):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    report = {"direction": "blind minus ante", "overall": paired(blind, ante), **metadata}
+    report = {"direction": "larger minus smaller", "overall": paired(larger, smaller), **metadata}
     for level, label in enumerate(("decks", "stakes", "pairs")):
         subsets = defaultdict(list)
-        for i, row in enumerate(blind):
+        for i, row in enumerate(larger):
             d, s = names(row["game"])
             subsets[(d, s, d + " / " + s)[level]].append(i)
         report[label] = {
-            name: paired([blind[i] for i in ix], [ante[i] for i in ix])
+            name: paired([larger[i] for i in ix], [smaller[i] for i in ix])
             for name, ix in subsets.items()
         }
     (out / "paired.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
@@ -111,15 +111,15 @@ def check_models(paths):
     from .checkpoint import metadata
 
     reference = None
-    for expected in ("blind", "ante"):
+    for expected in ("small", "medium", "large"):
         with np.load(paths[expected], allow_pickle=False) as data:
             info = metadata(data)
         cfg = dict(info["settings"])
-        if cfg.pop("reward") != expected:
-            raise ValueError(f"Expected {expected} reward")
+        if cfg.pop("size") != expected:
+            raise ValueError(f"Expected {expected} network")
         match = cfg, info["updates"], info["steps"]
         if reference is not None and match != reference:
-            raise ValueError("Use equal training steps and matching settings except for reward")
+            raise ValueError("Use equal training steps and matching settings except for size")
         reference = match
     return reference[2]
 
@@ -134,7 +134,7 @@ def main(argv=None):
         "--models",
         type=Path,
         required=True,
-        help="Folder with blind/latest.npz and ante/latest.npz",
+        help="Folder with small, medium and large models",
     )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--start", type=int, default=25000000)
@@ -153,11 +153,11 @@ def main(argv=None):
     if a.device == "cuda" and not torch.cuda.is_available():
         p.error("CUDA is unavailable")
     torch.set_num_threads(a.threads)
-    paths = {k: a.models / k / "latest.npz" for k in ("blind", "ante")}
+    paths = {k: a.models / k / "latest.npz" for k in ("small", "medium", "large")}
     steps = check_models(paths)
     results = {}
     common = {"first_seed": a.start, "batch": a.batch, "threads": a.threads, "stream": 85307}
-    for method in ("blind", "ante", "random") if a.random else ("blind", "ante"):
+    for method in [*paths, *(["random"] if a.random else [])]:
         if method == "random":
             policy, label = None, "random"
         else:
@@ -171,8 +171,17 @@ def main(argv=None):
             a.out / method, data, policy=label, objective=getattr(policy, "reward", None), **common
         )
         print(method, report["wins"], "wins in", len(data), "games", flush=True)
-    report = save_paired(a.out, results["blind"], results["ante"], steps_per_policy=steps, **common)
-    print(json.dumps(report["overall"], indent=2))
+    for x, y in (("medium", "small"), ("large", "small"), ("large", "medium")):
+        report = save_paired(
+            a.out / (x + "-vs-" + y),
+            results[x],
+            results[y],
+            steps_per_policy=steps,
+            larger_size=x,
+            smaller_size=y,
+            **common,
+        )
+        print(x, y, json.dumps(report["overall"]))
 
 
 if __name__ == "__main__":

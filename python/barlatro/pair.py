@@ -1,19 +1,20 @@
-"""Compare blind and ante rewards at one or all three network sizes."""
+"""Train one or all network sizes on the same White-to-Gold curriculum."""
 
 import argparse
 import hashlib
 import json
+import os
+import time
 from dataclasses import asdict, replace
 from pathlib import Path
 
 import torch
 
 from .checkpoint import RULES, credit_id, observation_id
+from .curriculum import UPDATES
 from .evaluate import aggregate, evaluate
 from .policy import WIDTHS
 from .train import Settings, Trainer
-
-OBJECTIVES = ("blind", "ante")
 
 
 def initial_state(tr):
@@ -27,31 +28,36 @@ def initial_state(tr):
     }
 
 
-def prepare(out, device, threads, resume=None, size=None):
+def prepare_sizes(out, device, threads, resume=None, size="all", duration=None):
+    """All sizes begin at the same update with identical game and optimizer settings."""
+    sizes = list(WIDTHS) if size == "all" else [size]
     runs = {}
-    for method in OBJECTIVES:
+    for key in sizes:
         if resume is None:
-            cfg = Settings(reward=method, threads=threads, size=size or "small")
-            tr = Trainer(cfg, out / method, device)
+            cfg = Settings(
+                size=key,
+                threads=threads,
+                curriculum_updates=UPDATES if duration is None else duration,
+            )
+            tr = Trainer(cfg, out / key, device)
+            if tr.steps or tr.optim.state or any(tr.sim.credited()):
+                raise RuntimeError("Nonempty initial state")
         else:
-            tr = Trainer.resume(resume / method / "resume.npz", out / method, device, threads)
-        if size is not None and tr.cfg.size != size:
-            raise ValueError("Snapshot size does not match")
-        if tr.cfg.reward != method:
-            raise ValueError(f"Expected a {method} snapshot")
-        runs[method] = tr
-    a, b = runs.values()
-    if a.updates != b.updates or a.cfg != replace(b.cfg, reward="blind"):
-        raise ValueError("Snapshots must have the same update and settings except for reward")
-    if resume is None and (
-        initial_state(a) != initial_state(b)
-        or a.rng.bit_generator.state != b.rng.bit_generator.state
-        or a.optim.state
-        or b.optim.state
-        or any(a.sim.credited())
-        or any(b.sim.credited())
-    ):
-        raise RuntimeError("The two fresh starts do not match")
+            tr = Trainer.resume(resume / key / "resume.npz", out / key, device, threads)
+            if tr.cfg.size != key or (
+                duration is not None and tr.cfg.curriculum_updates != duration
+            ):
+                raise ValueError("Mismatched network or curriculum duration")
+        runs[key] = tr
+    reference = next(iter(runs.values()))
+    for tr in runs.values():
+        if tr.steps != reference.steps or replace(tr.cfg, size=reference.cfg.size) != reference.cfg:
+            raise ValueError("Use snapshots from a matched update and curriculum")
+        if resume is None and (
+            observation_id(tr) != observation_id(reference)
+            or tr.rng.bit_generator.state != reference.rng.bit_generator.state
+        ):
+            raise RuntimeError("Initial deals and streams must match")
     for tr in runs.values():
         tr.save()
         tr.record(
@@ -68,104 +74,111 @@ def prepare(out, device, threads, resume=None, size=None):
     return runs
 
 
-def prepare_sizes(out, device, threads, resume=None):
-    """Construct all six learners, preserving equal decision counts across widths."""
-    runs = {}
-    for size in WIDTHS:
-        root = resume / size if resume else None
-        for objective, tr in prepare(out / size, device, threads, root, size).items():
-            runs[size, objective] = tr
-    reference = next(iter(runs.values()))
+def checkpoint(out, runs, update, final):
+    """Keep milestone backups. Each file is replaced atomically by Trainer.save."""
     for tr in runs.values():
-        if (
-            tr.steps != reference.steps
-            or replace(tr.cfg, size=reference.cfg.size, reward=reference.cfg.reward)
-            != reference.cfg
-        ):
-            raise ValueError("Use matched update counts and settings for all sizes")
-        if resume is None and (
-            observation_id(tr) != observation_id(reference)
-            or tr.rng.bit_generator.state != reference.rng.bit_generator.state
-        ):
-            raise RuntimeError("Initial games and sampling streams do not match")
-    return runs
-
-
-def report(tr, event):
-    keys = (
-        "event",
-        "update",
-        "steps",
-        "reward",
-        "episodes",
-        "wins",
-        "mean_unique_blinds",
-        "mean_unique_antes",
-        "mean_steps",
-        "truncated",
-    )
-    print(
-        json.dumps(
-            {
-                "size": tr.cfg.size,
-                "objective": tr.cfg.reward,
-                **{k: event[k] for k in keys if k in event},
-            }
-        ),
-        flush=True,
-    )
+        tr.save()
+    if update == 1 or update % 512 == 0 or final:
+        folder = out / "snapshots" / f"u{update:05d}"
+        for name, tr in runs.items():
+            dest = folder / name
+            dest.mkdir(parents=True, exist_ok=True)
+            for f in ("latest.npz", "resume.npz"):
+                os.link(tr.out / f, dest / f)
+    tmp = out / "checkpoint.partial"
+    tmp.write_text(str(update) + "\n")
+    tmp.replace(out / "checkpoint.txt")
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--size",
-        choices=[*WIDTHS, "all"],
-        type=str.lower,
-        help="Use all for six policies. Default is small for a new pair.",
-    )
+    p.add_argument("--size", choices=[*WIDTHS, "all"], type=str.lower, default="all")
     p.add_argument("--out", type=Path, required=True, help="New directory for training output")
-    p.add_argument(
-        "--resume",
-        type=Path,
-        help="Directory containing all snapshots for the specified size or sizes",
-    )
+    p.add_argument("--resume", type=Path, help="Root containing size/resume.npz for each learner")
     p.add_argument(
         "--device", choices=["cpu", "cuda"], default="cuda" if torch.cuda.is_available() else "cpu"
     )
-    p.add_argument("--updates", type=int, default=32, help="Additional updates per policy")
-    p.add_argument("--threads", type=int, default=3)
-    p.add_argument("--checkpoint-every", type=int, default=32)
     p.add_argument(
-        "--validation-games", type=int, default=480, help="Multiple of 120, or 0 to disable"
+        "--updates", type=int, help="Additional updates per agent. Default finishes the curriculum."
+    )
+    p.add_argument(
+        "--curriculum-updates", type=int, help=f"White-to-Gold duration. Default {UPDATES}."
+    )
+    p.add_argument("--threads", type=int, default=3)
+    p.add_argument("--checkpoint-every", type=int, default=16)
+    p.add_argument(
+        "--validation-games", type=int, default=0, help="Balanced evaluation games per checkpoint"
     )
     a = p.parse_args(argv)
     if a.out.exists() and (not a.out.is_dir() or any(a.out.iterdir())):
         p.error("Use an empty output directory")
     if (
-        min(a.updates, a.threads, a.checkpoint_every) < 1
+        (a.updates is not None and a.updates < 1)
+        or min(a.threads, a.checkpoint_every) < 1
         or a.validation_games < 0
         or a.validation_games % 120
     ):
-        p.error("Expected positive counts and a non-negative multiple of 120 validation games")
+        p.error("Use positive counts and a multiple of 120 validation games")
     if a.device == "cuda" and not torch.cuda.is_available():
-        p.error("CUDA is unavailable")
+        p.error("CUDA unavailable")
     torch.set_num_threads(a.threads)
-    if a.size == "all":
-        runs = prepare_sizes(a.out, a.device, a.threads, a.resume)
-    else:
-        runs = prepare(a.out, a.device, a.threads, a.resume, a.size)
-    for i in range(1, a.updates + 1):
-        for tr in runs.values():
-            report(tr, tr.update())
-        if i % a.checkpoint_every != 0 and i != a.updates:
-            continue
-        for tr in runs.values():
-            tr.save()
-        if a.validation_games:
-            for tr in runs.values():
-                data = evaluate(tr.net, 23000000, a.validation_games, threads=tr.cfg.threads)
-                report(tr, tr.record("validation", first_seed=23000000, **aggregate(data)))
+    runs = prepare_sizes(a.out, a.device, a.threads, a.resume, a.size, a.curriculum_updates)
+    ref = next(iter(runs.values()))
+    first = ref.updates
+    last = first + a.updates if a.updates is not None else ref.cfg.curriculum_updates
+    if last <= first:
+        p.error("Curriculum complete. Specify --updates to continue on Gold.")
+    print(f"Starting {list(runs)} at {first}, target {last}, device {a.device}", flush=True)
+    start = time.perf_counter()
+    for update in range(first + 1, last + 1):
+        data = {}
+        for key, tr in runs.items():
+            event = tr.update()
+            if (
+                tr.updates != update
+                or sum(event["stake_decisions"]) != tr.cfg.envs * tr.cfg.horizon
+                or event["reward"] != (event["credited_blinds"] + 100 * event["win_events"]) / 100
+                or event["credited_blinds"] > event["unique_blinds"]
+            ):
+                raise RuntimeError("Rollout accounting mismatch")
+            data[key] = {
+                k: event[k]
+                for k in (
+                    "reward",
+                    "episodes",
+                    "wins",
+                    "win_events",
+                    "max_unique_blinds",
+                    "max_unique_antes",
+                    "truncated",
+                )
+            }
+        final = update == last or (a.out / "stop").exists()
+        if update == first + 1 or update % a.checkpoint_every == 0 or final:
+            checkpoint(a.out, runs, update, final)
+            if a.validation_games:
+                for tr in runs.values():
+                    rows = evaluate(tr.net, 23000000, a.validation_games, threads=a.threads)
+                    tr.record("validation", first_seed=23000000, **aggregate(rows))
+        elapsed = time.perf_counter() - start
+        print(
+            json.dumps(
+                {
+                    "update": update,
+                    "steps_per_agent": ref.steps,
+                    "progress": event["curriculum_progress"],
+                    "seconds": round(elapsed, 3),
+                    "remaining_hours": round(
+                        elapsed * (last - update) / (update - first) / 3600, 2
+                    ),
+                    "agents": data,
+                },
+                separators=(",", ":"),
+            ),
+            flush=True,
+        )
+        if final:
+            break
 
 
 if __name__ == "__main__":

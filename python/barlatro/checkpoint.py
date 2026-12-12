@@ -11,15 +11,20 @@ import numpy as np
 import torch
 
 from . import _native as n
+from .curriculum import OBJECTIVE
 from .policy import WIDTHS, Policy
 from .sample import rows
 
-SCHEMA = "barlatro-ppo-1"
+SCHEMA = "barlatro-bernstein-1"
 RULES = {
     "action_version": n.ACTION_VERSION,
     "end_on_win": False,
     "max_free_moves": None,
-    "credit": "once_per_ante_number_and_blind_slot",
+    "credit": "once_per_ante_number_and_blind_slot_through_first_win",
+    "blind_reward": 0.01,
+    "win_bonus": 1.0,
+    "post_victory_reward": 0.0,
+    "curriculum": "bernstein_degree_7",
     "all_targets": True,
 }
 
@@ -29,7 +34,7 @@ def observation_id(tr):
 
 
 def credit_id(tr):
-    keys = json.dumps(tr.sim.credited(), separators=(",", ":")).encode()
+    keys = json.dumps((tr.sim.credited(), tr.sim.reward_state()), separators=(",", ":")).encode()
     return hashlib.sha256(keys).hexdigest()
 
 
@@ -58,6 +63,7 @@ def save(tr):
         lr=tr.lr,
         rng=tr.rng.bit_generator.state,
         episodes=tr.sim.episodes(),
+        games=tr.sim.games(),
         observation=observation_id(tr),
         credited=credit_id(tr),
     )
@@ -71,7 +77,7 @@ def metadata(data):
     info = json.loads(data["manifest"].tobytes())
     if info.get("schema") != SCHEMA or info.get("rules") != RULES:
         raise ValueError("Incompatible model or environment")
-    if info.get("settings", {}).get("reward") not in ("blind", "ante"):
+    if info.get("settings", {}).get("reward") != OBJECTIVE:
         raise ValueError("Missing or invalid reward objective")
     size = info["settings"].get("size")
     if size not in WIDTHS or info.get("hidden") != [WIDTHS[size]] * 2:
@@ -114,7 +120,8 @@ def resume(cls, path, out, device, threads):
             raise ValueError("Inconsistent step count")
         weights(tr.net, data)
         tr.sim = tr._simulator(
-            [(count, [(i, e, h) for i, e, h in actions]) for count, actions in info["episodes"]]
+            [(count, [(i, e, h) for i, e, h in actions]) for count, actions in info["episodes"]],
+            games=[tuple(game) for game in info["games"]],
         )
         tr.frame = rows(tr.sim.observe())
         if observation_id(tr) != info["observation"]:

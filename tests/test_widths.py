@@ -18,9 +18,7 @@ def test_size_changes_both_layers_and_all_context_heads(size, width, tmp_path):
         sum(p.numel() for p in net.parameters()) == {128: 239438, 256: 494158, 512: 1101902}[width]
     )
     assert net.project.out_features == 32
-    cfg = Settings(
-        size=size, envs=120, horizon=3, minibatch=120, epochs=1, threads=1, reward="ante"
-    )
+    cfg = Settings(size=size, envs=120, horizon=3, minibatch=120, epochs=1, threads=1)
     t = Trainer(cfg, tmp_path / "run", "cpu")
     assert t.steps == 0 and not t.optim.state
     assert t.net.size == size
@@ -28,7 +26,7 @@ def test_size_changes_both_layers_and_all_context_heads(size, width, tmp_path):
     t.save()
     model = load(t.out / "latest.npz")
     clone = Trainer.resume(t.out / "resume.npz", tmp_path / "resume", "cpu")
-    assert clone.cfg == cfg and model.reward == "ante" and model.size == size
+    assert clone.cfg == cfg and model.reward == "blind_win" and model.size == size
     with np.load(t.out / "latest.npz", allow_pickle=False) as d:
         assert metadata(d)["hidden"] == [width, width]
     for left, right in zip(t.net.parameters(), model.parameters(), strict=True):
@@ -46,22 +44,21 @@ def test_invalid_size_rejected():
         Policy("wrong")
 
 
-def test_all_sizes_start_with_matched_pairs(tmp_path):
+def test_all_sizes_start_with_matched_deals(tmp_path):
     from barlatro.pair import initial_state, prepare_sizes
 
     torch.set_num_threads(1)
     runs = prepare_sizes(tmp_path / "sizes", "cpu", 1)
-    assert list(runs) == [(s, r) for s in ("small", "medium", "large") for r in ("blind", "ante")]
+    assert list(runs) == ["small", "medium", "large"]
     assert len({initial_state(run)["observation"] for run in runs.values()}) == 1
     assert len({initial_state(run)["weights"] for run in runs.values()}) == 3
     assert len({p.data_ptr() for tr in runs.values() for p in tr.net.parameters()}) == sum(
         len(list(t.net.parameters())) for t in runs.values()
     )
     for size, n in (("small", 239438), ("medium", 494158), ("large", 1101902)):
-        a, b = runs[size, "blind"], runs[size, "ante"]
-        assert initial_state(a) == initial_state(b)
+        a = runs[size]
         assert sum(p.numel() for p in a.net.parameters()) == n
-        assert a.steps == b.steps == 0 and not a.optim.state and not b.optim.state
+        assert a.steps == 0 and not a.optim.state
     restored = prepare_sizes(tmp_path / "again", "cpu", 1, tmp_path / "sizes")
     for key in runs:
         assert restored[key].cfg == runs[key].cfg

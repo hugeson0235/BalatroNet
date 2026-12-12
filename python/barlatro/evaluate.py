@@ -6,6 +6,7 @@ from collections import defaultdict
 import numpy as np
 
 from . import _native as n
+from .curriculum import OBJECTIVE
 from .games import names, schedule
 from .sample import counter_uniforms, rows
 
@@ -26,7 +27,7 @@ def evaluate(
 ):
     if count < 1 or batch < 1 or start < 0:
         raise ValueError("Expected a positive game and batch count with a non-negative seed")
-    objective = getattr(net, "reward", "blind")
+    objective = getattr(net, "reward", OBJECTIVE)
     outcomes = [None] * count
     if net is not None:
         from .policy import act
@@ -71,9 +72,10 @@ def evaluate(
                             step=int(step[i]),
                             **item,
                             objective=objective,
-                            reward=float(
-                                obs[i, n.FIRST_ANTE if objective == "ante" else n.FIRST_BLIND]
-                            ),
+                            reward=(int(obs[i, n.CREDITED_BLIND]) + 100 * int(obs[i, n.FIRST_WIN]))
+                            / 100,
+                            credited_blind=bool(obs[i, n.CREDITED_BLIND]),
+                            first_win=bool(obs[i, n.FIRST_WIN]),
                             first_blind=bool(obs[i, n.FIRST_BLIND]),
                             first_ante=bool(obs[i, n.FIRST_ANTE]),
                             cleared=bool(obs[i, 12]),
@@ -89,6 +91,8 @@ def evaluate(
                     "seed": int(seeds[i]),
                     "game": list(games[ids[i]]),
                     "won": bool(r[4]),
+                    "credited_blinds": int(r[n.PAID_COUNT]),
+                    "reward": (int(r[n.PAID_COUNT]) + 100 * int(r[4])) / 100,
                     "ante": int(r[3]),
                     "blinds": int(r[2]),
                     "bosses": int(r[14]),
@@ -139,6 +143,10 @@ def aggregate(results):
         "repeat_antes": sum(r["bosses"] - r["unique_antes"] for r in results),
         "mean_ante": sum(r["ante"] for r in results) / n,
         "best_ante": max(r["ante"] for r in results),
+        "max_unique_blinds": max(r["unique_blinds"] for r in results),
+        "max_unique_antes": max(r["unique_antes"] for r in results),
+        "mean_reward": math.fsum(r["reward"] for r in results) / n,
+        "mean_credited_blinds": sum(r["credited_blinds"] for r in results) / n,
         "mean_steps": sum(r["steps"] for r in results) / n,
         "cleared_one": sum(r["blinds"] > 0 for r in results) / n,
     }
@@ -182,6 +190,8 @@ def save_report(folder, results, **extra):
                 "unique_antes",
                 "steps",
                 "truncated",
+                "credited_blinds",
+                "reward",
             ]
         )
         for r in results:
@@ -197,6 +207,8 @@ def save_report(folder, results, **extra):
                     r["unique_antes"],
                     r["steps"],
                     int(r["truncated"]),
+                    r["credited_blinds"],
+                    r["reward"],
                 ]
             )
     (folder / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

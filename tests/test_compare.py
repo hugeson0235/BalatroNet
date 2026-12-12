@@ -26,7 +26,7 @@ def test_paired_statistics():
     blind, ante = games(0), games(1)
     info = compare.paired(blind, ante)
     assert info["games"] == 5
-    assert info["blind_only"] == 2 and info["ante_only"] == 1
+    assert info["larger_only"] == 2 and info["smaller_only"] == 1
     assert info["both"] == 1 and info["neither"] == 1
     assert info["win_difference"] == pytest.approx(0.2)
     assert info["unique_blinds_difference"] == 1
@@ -46,22 +46,22 @@ def test_paired_statistics():
 
 
 def test_compare_command(tmp_path, capsys):
-    for mode in ("blind", "ante"):
-        trainer = Trainer(Settings(reward=mode), tmp_path / mode, "cpu")
+    for mode in ("small", "medium", "large"):
+        trainer = Trainer(Settings(size=mode), tmp_path / mode, "cpu")
         trainer.save()
     out = tmp_path / "report"
     args = ["--models", str(tmp_path), "--out", str(out), "--episodes", "120", "--random"]
     compare.main(args)
-    p = json.loads((out / "paired.json").read_text())
+    p = json.loads((out / "large-vs-small" / "paired.json").read_text())
     assert p["steps_per_policy"] == 0
     assert p["overall"]["win_difference"] == 0
     assert len(p["decks"]) == 15 and len(p["stakes"]) == 8 and len(p["pairs"]) == 120
-    for policy in ("blind", "ante", "random"):
+    for policy in ("small", "medium", "large", "random"):
         assert len((out / policy / "games.csv").read_text().splitlines()) == 121
     with pytest.raises(SystemExit):
         compare.main(args)
     # Mismatched checkpoints must fail before either policy is evaluated.
-    trainer.cfg = Settings(reward="ante", discount=0.98)
+    trainer.cfg = Settings(size="large", discount=0.98)
     trainer.save()
     with pytest.raises(ValueError, match="settings"):
         compare.main(

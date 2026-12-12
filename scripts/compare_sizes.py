@@ -1,4 +1,4 @@
-"""Compare the three sizes after evaluating both objectives with barlatro.compare."""
+"""Compare the three sizes after evaluating all models with barlatro.compare."""
 
 import argparse
 import csv
@@ -24,8 +24,8 @@ def difference(larger, smaller, reward, a, b):
         "larger": larger,
         "smaller": smaller,
         "games": len(a),
-        "larger_only": result["blind_only"],
-        "smaller_only": result["ante_only"],
+        "larger_only": result["larger_only"],
+        "smaller_only": result["smaller_only"],
         "win_rate_difference": result["win_difference"],
         "win_rate_lo": low,
         "win_rate_hi": high,
@@ -54,7 +54,7 @@ def read_games(folder, report):
     rows = []
     with (folder / "games.csv").open(newline="") as f:
         for i, (row, game) in enumerate(zip(csv.DictReader(f), schedule(n), strict=True)):
-            record = {k: int(v) for k, v in row.items()}
+            record = {k: float(v) if k == "reward" else int(v) for k, v in row.items()}
             pair = record.pop("deck"), record.pop("stake")
             if pair != game or record["seed"] != report["first_seed"] + i:
                 raise ValueError("Unexpected deal order")
@@ -86,61 +86,63 @@ def compare(models, results):
     summary = []
     pairs = []
     config = None
-    for reward in ("blind", "ante"):
-        games = {}
-        for size in WIDTHS:
-            model = models / size / reward / "latest.npz"
-            with np.load(model, allow_pickle=False) as file:
-                info = metadata(file)
-            settings = dict(info["settings"])
-            if settings.pop("size") != size or settings.pop("reward") != reward:
-                raise ValueError("Unexpected model size or reward")
-            if config is None:
-                config = settings
-            if settings != config:
-                raise ValueError("Training configurations differ")
-            folder = results / size / reward
-            report = json.loads((folder / "summary.json").read_text())
-            if (
-                report["objective"] != reward
-                or report["rules"] != info["rules"]
-                or hashlib.sha256(model.read_bytes()).hexdigest() != report["policy"]
-            ):
-                raise ValueError(f"Unmatched model for {size} {reward}")
-            if report.get("steps", info["steps"]) != info["steps"]:
-                raise ValueError("Model and report have different decision counts")
-            reports.append(dict(report, steps=info["steps"]))
-            validate(reports)
-            games[size] = read_games(folder, report)
-            low, high = report["win_95_wilson"]
-            summary.append(
-                dict(
-                    size=size,
-                    reward=reward,
-                    decisions=info["steps"],
-                    games=report["games"],
-                    wins=report["wins"],
-                    win_rate=report["win_rate"],
-                    win_rate_lo=low,
-                    win_rate_hi=high,
-                    **maxima(games[size]),
-                    **{
-                        k: report[k]
-                        for k in (
-                            "mean_unique_blinds",
-                            "mean_unique_antes",
-                            "mean_steps",
-                            "mean_ante",
-                            "best_ante",
-                            "repeat_blinds",
-                            "repeat_antes",
-                            "truncated",
-                        )
-                    },
-                )
+    reward = "blind_win"
+    games = {}
+    for size in WIDTHS:
+        model = models / size / "latest.npz"
+        with np.load(model, allow_pickle=False) as file:
+            info = metadata(file)
+        settings = dict(info["settings"])
+        if settings.pop("size") != size or settings.pop("reward") != reward:
+            raise ValueError("Unexpected model size or reward")
+        if config is None:
+            config = settings
+        if settings != config:
+            raise ValueError("Training configurations differ")
+        folder = results / size
+        report = json.loads((folder / "summary.json").read_text())
+        if (
+            report["objective"] != reward
+            or report["rules"] != info["rules"]
+            or hashlib.sha256(model.read_bytes()).hexdigest() != report["policy"]
+        ):
+            raise ValueError(f"Unmatched model for {size} {reward}")
+        if report.get("steps", info["steps"]) != info["steps"]:
+            raise ValueError("Model and report have different decision counts")
+        reports.append(dict(report, steps=info["steps"]))
+        validate(reports)
+        games[size] = read_games(folder, report)
+        low, high = report["win_95_wilson"]
+        summary.append(
+            dict(
+                size=size,
+                reward=reward,
+                decisions=info["steps"],
+                games=report["games"],
+                wins=report["wins"],
+                win_rate=report["win_rate"],
+                win_rate_lo=low,
+                win_rate_hi=high,
+                **maxima(games[size]),
+                **{
+                    k: report[k]
+                    for k in (
+                        "mean_reward",
+                        "mean_credited_blinds",
+                        "mean_unique_blinds",
+                        "mean_unique_antes",
+                        "mean_steps",
+                        "mean_ante",
+                        "best_ante",
+                        "repeat_blinds",
+                        "repeat_antes",
+                        "truncated",
+                    )
+                },
             )
-        for smaller, larger in combinations(sorted(WIDTHS, key=WIDTHS.get), 2):
-            pairs.append(difference(larger, smaller, reward, games[larger], games[smaller]))
+        )
+    for smaller, larger in combinations(sorted(WIDTHS, key=WIDTHS.get), 2):
+        pairs.append(difference(larger, smaller, reward, games[larger], games[smaller]))
     write_table(results / "summary.csv", summary)
     write_table(results / "sizes.csv", pairs)
 

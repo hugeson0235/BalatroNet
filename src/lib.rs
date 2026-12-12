@@ -24,9 +24,9 @@ use rayon::prelude::*;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-// Transition data is excluded from policy observations. The two reward
-// events are at 0 and 7. Raw clear events stay available at 12 and 13.
-const META: usize = 15;
+// All transition data is excluded from policy observations. Indices 0 and 7
+// track progress through endless mode. Only 8 and 9 trigger rewards.
+const META: usize = 17;
 const ROW: usize = META + KINDS + STATE;
 type Move = (usize, Option<u32>, Option<Vec<usize>>);
 type Episode = (u64, Vec<Move>);
@@ -53,6 +53,7 @@ fn parse((t, e, s): Move) -> Result<A, String> {
 struct Lane {
     env: GymEnv,
     game: GameId,
+    next_stake: u8,
     start: u64,
     episodes: u64,
     history: Vec<Move>,
@@ -81,6 +82,7 @@ impl Lane {
         let mut lane = Self {
             env,
             game,
+            next_stake: game.1,
             start: seed,
             episodes,
             history: Vec::new(),
@@ -169,22 +171,24 @@ impl Lane {
         let t = r.transition;
         let stalled = !t.done() && self.env.table().is_empty();
         let done = t.done() || stalled;
-        let (first_blind, first_ante) = self.clears.record(&t)?;
+        let (first_blind, first_ante, paid, bonus) = self.clears.record(&t)?;
         row[0] = f32::from(first_blind);
         row[1] = f32::from(done);
         row[2] = self.env.blinds_beaten as f32;
         row[3] = self.env.max_ante as f32;
-        row[4] = f32::from(self.env.episode_won);
+        row[4] = f32::from(self.clears.won);
         row[5] = self.env.episode_length as f32;
         row[6] = f32::from(r.truncated() || stalled);
         row[7] = f32::from(first_ante);
-        row[8] = f32::from(t.run_won());
-        // Slot 9 is reserved to keep the observation and reward offsets stable.
+        row[8] = f32::from(bonus);
+        row[9] = f32::from(paid);
         row[10] = self.clears.marks.len() as f32;
         row[11] = self.clears.antes as f32;
         row[12] = f32::from(t.blind_beaten());
         row[13] = f32::from(t.boss_beaten());
         row[14] = self.clears.bosses as f32;
+        row[15] = f32::from(self.game.1);
+        row[16] = self.clears.paid as f32;
         if done {
             if !auto {
                 self.finished = true;
@@ -195,6 +199,7 @@ impl Lane {
                 .episodes
                 .checked_add(1)
                 .ok_or("Episode counter overflow")?;
+            self.game.1 = self.next_stake;
             self.reset()?;
         } else if auto {
             self.history.push(serial(&a));
@@ -403,6 +408,28 @@ impl Batch {
     fn credited(&self) -> Vec<Vec<(i64, &'static str)>> {
         self.lanes.iter().map(|l| l.clears.keys()).collect()
     }
+    fn reward_state(&self) -> Vec<(usize, bool)> {
+        self.lanes
+            .iter()
+            .map(|l| (l.clears.paid, l.clears.won))
+            .collect()
+    }
+    /// A change applies on the next natural reset. Live games are unchanged.
+    fn next_stakes(&mut self, stakes: Vec<u8>) -> PyResult<()> {
+        if !self.auto
+            || self.prepared
+            || stakes.len() != self.lanes.len()
+            || stakes.iter().any(|s| !(1..=8).contains(s))
+        {
+            return Err(PyValueError::new_err(
+                "Expected a stake from 1 to 8 for each training lane between decisions",
+            ));
+        }
+        for (lane, stake) in self.lanes.iter_mut().zip(stakes) {
+            lane.next_stake = stake;
+        }
+        Ok(())
+    }
     fn games(&self) -> Vec<GameId> {
         self.lanes.iter().map(|l| l.game).collect()
     }
@@ -475,6 +502,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("META", META)?;
     m.add("FIRST_BLIND", 0)?;
     m.add("FIRST_ANTE", 7)?;
+    m.add("FIRST_WIN", 8)?;
+    m.add("CREDITED_BLIND", 9)?;
+    m.add("STAKE", 15)?;
+    m.add("PAID_COUNT", 16)?;
     let names = jackdaw_env::action::ActionType::ALL.map(|action| action.name());
     m.add("ACTIONS", names.to_vec())?;
     m.add("TAGS", jackdaw_data::TAGS.len())?;

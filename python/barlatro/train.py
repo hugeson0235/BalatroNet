@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 from . import _native as n
+from .curriculum import OBJECTIVE, UPDATES, distribution, planned_stakes, progress
 from .games import schedule
 from .policy import WIDTHS, Policy, act
 from .sample import groups, rows
@@ -17,7 +18,8 @@ from .sample import groups, rows
 @dataclass(frozen=True)
 class Settings:
     size: str = "small"
-    reward: str = "blind"
+    reward: str = OBJECTIVE
+    curriculum_updates: int = UPDATES
     seed: int = 1600042
     envs: int = 240
     horizon: int = 128
@@ -35,10 +37,12 @@ class Settings:
     def __post_init__(self):
         if self.size not in WIDTHS:
             raise ValueError("Choose small, medium or large")
-        if self.reward not in ("blind", "ante"):
-            raise ValueError("Choose one reward objective, blind or ante")
-        if self.envs <= 0 or self.envs % 120:
-            raise ValueError("Use a positive multiple of 120 lanes for equal coverage")
+        if self.reward != OBJECTIVE:
+            raise ValueError("Only the blind_win reward is supported")
+        if self.envs <= 0 or self.envs % 15:
+            raise ValueError("Use a positive multiple of 15 lanes for equal deck coverage")
+        if self.curriculum_updates < 2:
+            raise ValueError("The curriculum needs at least two updates")
         if (
             min(self.minibatch, self.threads, self.epochs, self.horizon) <= 0
             or (self.envs * self.horizon) % self.minibatch
@@ -54,10 +58,9 @@ class Settings:
             raise ValueError("Invalid optimization parameters")
 
 
-def reward_events(metadata, objective):
-    """Select one first-clear signal. A boss never pays two points."""
-    index = {"blind": n.FIRST_BLIND, "ante": n.FIRST_ANTE}[objective]
-    return metadata[..., index]
+def reward_events(metadata):
+    """A new slot pays 0.01. The first victory adds one, then all pay stops."""
+    return metadata[..., n.CREDITED_BLIND] * np.float32(0.01) + metadata[..., n.FIRST_WIN]
 
 
 def advantages(reward, done, value, lam, discount=1.0):
@@ -88,11 +91,15 @@ class Trainer:
         self.sim = self._simulator()
         self.frame = rows(self.sim.observe())
 
-    def _simulator(self, episodes=None):
+    def _simulator(self, episodes=None, games=None):
+        if games is None:
+            games = schedule(self.cfg.envs, stake=1)
+        if len(games) != self.cfg.envs or any(d != 1 + i % 15 for i, (d, _) in enumerate(games)):
+            raise ValueError("Expected fixed deck assignments in training lanes")
         c = self.cfg
         return n.Batch(
             list(range(c.seed, c.seed + c.envs)),
-            schedule(c.envs),
+            games,
             threads=c.threads,
             episodes=episodes,
         )
@@ -122,6 +129,9 @@ class Trainer:
     def collect(self):
         c = self.cfg
         self.net.eval()
+        p = progress(self.updates, c.curriculum_updates)
+        plan = planned_stakes(c.envs, p, self.updates)
+        self.sim.next_stakes(plan)
         states = []
         samples = []
         transitions = []
@@ -134,7 +144,7 @@ class Trainer:
         metadata = np.stack(transitions)
         final = self.net.encode(torch.as_tensor(self.frame[:, n.META :], device=self.device))[2]
         values = np.stack([s.values for s in samples] + [final.cpu().numpy()])
-        reward = reward_events(metadata, c.reward)
+        reward = reward_events(metadata)
         adv = advantages(reward, metadata[:, :, 1], values, c.gae_lambda, c.discount)
         targets = (adv + values[:-1]).ravel()
         normalized = (adv.ravel() - adv.mean()) / (adv.std() + 1e-6)
@@ -149,7 +159,12 @@ class Trainer:
         info = {
             "episodes": len(done),
             "wins": int(done[:, 4].sum()),
-            "win_events": int(stats[:, 8].sum()),
+            "win_events": int(stats[:, n.FIRST_WIN].sum()),
+            "credited_blinds": int(stats[:, n.CREDITED_BLIND].sum()),
+            "curriculum_progress": p,
+            "stake_weights": list(distribution(p)),
+            "planned_slots": np.bincount(plan, minlength=9)[1:].tolist(),
+            "stake_decisions": np.bincount(stats[:, n.STAKE].astype(int), minlength=9)[1:].tolist(),
             "blinds": int(stats[:, 12].sum()),
             "bosses": int(stats[:, 13].sum()),
             "unique_blinds": int(stats[:, n.FIRST_BLIND].sum()),
@@ -165,7 +180,10 @@ class Trainer:
             "mean_steps": float(done[:, 5].mean()) if len(done) else None,
             "targets": float(counts.mean()),
             "actions": np.bincount(kinds, minlength=n.KINDS).tolist(),
-            "reward": float(reward.sum()),
+            "reward": (
+                100 * int(stats[:, n.FIRST_WIN].sum()) + int(stats[:, n.CREDITED_BLIND].sum())
+            )
+            / 100,
             "adv_std": float(adv.std()),
         }
         arrays = np.stack((cat("logp"), normalized, targets), axis=1)
@@ -286,8 +304,10 @@ def main(argv=None):
     )
     p.add_argument("--validation-start", type=int, default=23000000)
     for k, v in asdict(Settings()).items():
-        if k in ("size", "reward"):
-            opts = WIDTHS if k == "size" else ("blind", "ante")
+        if k == "reward":
+            continue
+        if k == "size":
+            opts = WIDTHS
             p.add_argument("--" + k, type=str.lower, choices=opts, help=f"Default {v}")
         else:
             p.add_argument("--" + k.replace("_", "-"), type=type(v), help=f"Default {v}")
@@ -303,7 +323,7 @@ def main(argv=None):
         p.error("Output path is not an empty directory")
     if a.device == "cuda" and not torch.cuda.is_available():
         p.error("CUDA unavailable for this job")
-    cfg = {k: getattr(a, k) for k in asdict(Settings()) if getattr(a, k) is not None}
+    cfg = {k: getattr(a, k) for k in asdict(Settings()) if getattr(a, k, None) is not None}
     if a.resume:
         if set(cfg) - {"threads"}:
             p.error("Resume uses the saved training settings. Only --threads can change.")

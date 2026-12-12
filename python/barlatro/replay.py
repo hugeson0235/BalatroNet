@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .curriculum import OBJECTIVE
 from .games import deck_key
 
 
@@ -11,6 +12,8 @@ def verify(path):
     from jackdaw import _core
 
     running = {}
+    won = set()
+    paid = 0
     complete = set()
     decisions = 0
     wins = 0
@@ -47,7 +50,7 @@ def verify(path):
                 or x["phase"] != state[0]
                 or x["slot"] != state[1]
                 or x["objective"] != objective
-                or objective not in ("blind", "ante")
+                or objective != OBJECTIVE
                 or x["ante"] != state[4][0]
                 or x["dollars"] != state[4][2]
                 or not env.offers(*decision)
@@ -62,16 +65,23 @@ def verify(path):
             if cleared:
                 credited.add(key)
             new_ante = first and state[1] == "Boss"
-            expected = first if objective == "blind" else new_ante
+            awarded = first and seed not in won
+            bonus = bool(env.episode_won) and seed not in won
+            if bonus:
+                won.add(seed)
+            paid += int(awarded)
+            expected = (int(awarded) + 100 * int(bonus)) / 100
             if (
                 unsupported
                 or refused
                 or x["cleared"] != cleared
                 or x["first_blind"] != first
                 or x["first_ante"] != new_ante
-                or x["reward"] != float(expected)
+                or x["reward"] != expected
+                or x["credited_blind"] != awarded
+                or x["first_win"] != bonus
                 or x["done"] != (done or cut or stalled)
-                or x["won"] != env.episode_won
+                or x["won"] != (seed in won)
                 or x["truncated"] != (cut or stalled)
             ):
                 raise ValueError(f"Transition mismatch at line {line_no}")
@@ -80,7 +90,7 @@ def verify(path):
             unique_blinds += int(first)
             unique_antes += int(new_ante)
             if x["done"]:
-                wins += int(env.episode_won)
+                wins += int(seed in won)
                 complete.add(seed)
                 del running[seed]
     if running or not complete:
@@ -90,6 +100,8 @@ def verify(path):
         "decisions": decisions,
         "blinds": blinds,
         "wins": wins,
+        "credited_blinds": paid,
+        "reward": (100 * wins + paid) / 100,
         "unique_blinds": unique_blinds,
         "unique_antes": unique_antes,
     }

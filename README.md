@@ -1,72 +1,43 @@
 # BalatroNet
 
-How do network size and reward timing affect learning in Balatro? Six PPO-Clip agents play [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975) across **15 decks and eight stakes**.
+Three PPO-Clip policies learn Balatro from scratch in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). Each model has a target of **1,006,632,960 decisions** over 32,768 updates. All three use the same reward and the same White-to-Gold stake curriculum.
 
-[Run on Colab](https://colab.research.google.com/github/hugeson0235/BalatroNet/blob/main/notebooks/train.ipynb) · [Training method](METHOD.md) · [Tests](tests)
+[Training method](METHOD.md) · [Colab notebook](https://colab.research.google.com/github/hugeson0235/BalatroNet/blob/main/notebooks/train.ipynb) · [Tests](tests)
 
-## Three sizes, two rewards
+| Model | Hidden layers | Trainable parameters |
+|---|---:|---:|
+| Small | 128 → 128 | 239,438 |
+| Medium | 256 → 256 | 494,158 |
+| Large | 512 → 512 | 1,101,902 |
 
-| Model | Hidden layers | Parameters per policy | Reward experiments |
-|---|---:|---:|---|
-| Small | 128 → 128 | 239,438 | Blind and Ante |
-| Medium | 256 → 256 | 494,158 | Blind and Ante |
-| Large | 512 → 512 | 1,101,902 | Blind and Ante |
+## Reward
 
-Every agent begins with random weights, an empty optimizer and 240 fresh games. At each size the two reward experiments start with identical weights. All sizes begin with the same deals and sampling stream. Each agent learns from its own decisions.
+- **+0.01** on the first clear of each Small, Big or Boss blind at a given ante number.
+- **+1** on the first victory. A new winning blind therefore pays **1.01**.
+- **Zero** for skipped blinds, repeated clears and every action after victory.
 
-- **Blind** pays +1 the first time the agent clears each Small, Big or Boss slot at an ante number.
-- **Ante** pays +1 the first time the agent beats the boss at each ante number. Small and Big blinds pay zero.
+Hieroglyph and Petroglyph never reset the record. Even a changed boss at a previously cleared slot pays zero. A skipped slot is still eligible for its first clear. With `end_on_win=False`, play continues after victory. The game can set new records in endless mode without earning more reward. A win after all 24 slots of Antes 1 through 8 pays **1.24 total** for the run.
 
-A replayed blind or ante pays zero after **Hieroglyph** or **Petroglyph**, even if the boss changes. A previously skipped slot remains eligible for its first clear. This record lasts until game over. The Ante 8 boss counts as a win and `end_on_win=False` keeps the run going into endless mode.
+## Curriculum
 
-## First comparison
+Each deck has 16 permanent game slots. Each slot supplies 128 decisions per update, so all 15 decks receive exactly **2,048 decisions each** out of 30,720. A new game uses the current stake assignment. Ongoing games keep their stake until they end.
 
-Each policy trained on CPU for **3,932,160 decisions** (128 PPO updates). Every policy and the random baseline played the same **12,000 games**, 100 per deck and stake, starting at seed 24,000,000. All games finished. Blinds and antes count distinct clears per game. Maxima can come from different games.
+The first update starts on White. The final update assigns Gold to new games. In between, the eight stake weights follow the degree-seven Bernstein basis. Halfway through training the relative weights from White to Gold are **1, 7, 21, 35, 35, 21, 7**. The [method](METHOD.md) gives the formula and how these weights are distributed across slots.
 
-| Policy | Wins | Win rate | Avg. blinds | Avg. antes | Max blinds | Max antes | Decisions / game |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| [Small · Blind](results/comparison/small/blind/summary.json) | 2 | 0.017% | 8.441 | 2.385 | 25 | 8 | 87.3 |
-| [Small · Ante](results/comparison/small/ante/summary.json) | 0 | 0.000% | 0.193 | 0.178 | 6 | 6 | 53.3 |
-| [Medium · Blind](results/comparison/medium/blind/summary.json) | 11 | 0.092% | 8.537 | 2.424 | 27 | 9 | 82.2 |
-| [Medium · Ante](results/comparison/medium/ante/summary.json) | 0 | 0.000% | 0.276 | 0.275 | 6 | 6 | 76.7 |
-| [Large · Blind](results/comparison/large/blind/summary.json) | 12 | 0.100% | 9.401 | 2.688 | 27 | 9 | 94.7 |
-| [Large · Ante](results/comparison/large/ante/summary.json) | 12 | 0.100% | 1.629 | 1.629 | 9 | 9 | 48.4 |
-| [Random](results/comparison/random/summary.json) | 0 | 0.000% | 0.015 | 0.001 | 2 | 1 | 24.5 |
-
-The **two Large agents each won 12 games**, on different seeds. Large · Blind averaged 2.688 completed antes per game, versus 1.629 for Large · Ante. The latter took about half as many decisions per game. At all three sizes, the Blind reward led to more completed antes per game at this checkpoint.
-
-Across all 12,000 games, Large · Ante cleared just one distinct non-boss blind. Large · Blind cleared 80,555. The [six replay examples](results/comparison/traces/index.csv) show how play differed. In the two Large wins shown, the Blind agent skipped zero blinds and the Ante agent skipped 18. These are selected examples from the evaluation. Jackdaw independently verified every action, reward and outcome in the traces, including decisions after Ante 8.
-
-We trained each configuration once. Confidence intervals measure uncertainty across deals for these particular agents. [All six results](results/comparison/summary.csv) · [Paired size differences](results/comparison/sizes.csv) · Reward differences for [Small](results/comparison/small/paired.csv), [Medium](results/comparison/medium/paired.csv), [Large](results/comparison/large/paired.csv).
-
-![Distinct blind and boss clears per 1,000 training decisions and share of actions used to sort or swap, by size and reward](results/learning.png)
-
-[Training logs and model hashes](results/training) · [Weights and full training snapshots](models)
-
-To evaluate these checkpoints, replace `runs/sizes` with `models` in the comparison commands below. To continue training from these exact games, use `--resume models` and a fresh output folder.
-
-## What stays fixed
-
-Each agent uses 240 game slots, two per deck and stake. It collects 128 decisions per slot, giving **30,720 decisions per update** and 256 per deck–stake pair. The architectures get equal decision budgets. Larger networks take more compute per decision.
-
-| Setting | Value |
+| Shared setting | Value |
 |---|---:|
 | Discount γ | 0.99 |
 | GAE λ | 0.95 |
-| PPO clipping ε | 0.20 |
-| Value loss coefficient | 0.5 |
-| Entropy coefficient | 0.002 |
-| Minibatch | 2,560 decisions |
-| Epochs per update | Up to 3 |
+| PPO clip ε | 0.20 |
+| Minibatch | 2,560 |
+| Epochs | Up to 3 |
 | Training seed | 1,600,042 |
 
-The loss combines the clipped policy loss, the value error and the entropy bonus. There is no auxiliary prediction loss.
+The objective uses the clipped policy loss, value error and entropy bonus. The network has no chip prediction head. The simulator exposes legal moves without strategy scripts, shortlists or turn caps.
 
-Jackdaw supplies the legal actions. The learner scores every valid target of the sampled action type. It can skip, buy, sell, sort and swap without strategy scripts, move shortlists or turn caps. [The method](METHOD.md) explains the observations and how PPO assigns credit.
+## Train
 
-## Run all six from scratch
-
-The [Colab notebook](https://colab.research.google.com/github/hugeson0235/BalatroNet/blob/main/notebooks/train.ipynb) runs the experiment on one GPU. For local training use Python 3.12 or newer, Git, a C toolchain and [rustup](https://rustup.rs/). No game installation or assets are required.
+Use Python 3.12 or newer, Git, a C toolchain and [rustup](https://rustup.rs/). No game installation is required.
 
 ```bash
 git clone https://github.com/hugeson0235/BalatroNet.git
@@ -74,35 +45,40 @@ cd BalatroNet
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install ".[dev]"
-python -m barlatro.pair --size all --device cpu --updates 32 --validation-games 0 --out runs/sizes
+python -m pip install ".[dev,plot]"
+python -m barlatro.pair --size all --device cpu --updates 2 --out runs/smoke
 ```
 
-This gives each agent 983,040 decisions. For GPU training install a [CUDA-enabled PyTorch build](https://pytorch.org/get-started/locally/) and use `--device cuda`. For CPU acceleration see [building for AVX2](METHOD.md#optional-cpu-acceleration).
-
-The trainer writes a folder for each size and reward, such as `runs/sizes/medium/ante/`. Each contains `events.jsonl`, the inference model `latest.npz` and a full training snapshot `resume.npz`. To add 32 updates to every agent with the same settings, provide the previous output and an empty destination.
+The smoke test uses the first two updates of the full curriculum. For the complete run, use an empty output directory. The following command runs the three models sequentially within each update.
 
 ```bash
-python -m barlatro.pair --size all --resume runs/sizes --updates 32 --validation-games 0 --out runs/continued
+OMP_WAIT_POLICY=PASSIVE python -u -m barlatro.pair --size all --device cpu --threads 3 \
+  --curriculum-updates 32768 --updates 32768 --checkpoint-every 16 --out runs/bernstein
 ```
 
-For a single size use `--size small`, `--size medium` or `--size large` with `barlatro.pair`. For one agent use `python -m barlatro.train --size medium --reward ante --out runs/one`.
+For GPU training use a CUDA-enabled PyTorch build and `--device cuda`. For CPU acceleration see the [native build instructions](METHOD.md#optional-cpu-acceleration).
 
-## Compare on the same games
+### Save and continue
 
-The following commands use identical seeds for all six agents. A multiple of 120 games gives equal coverage. Whole-game evaluations can be slow when a policy spends many turns rearranging cards.
+Each size has an `events.jsonl` training log, `latest.npz` for inference and `resume.npz` for continuation. The trainer saves after the first update, at the checkpoint interval and at the end. It also preserves milestone snapshots every 512 updates. `checkpoint.txt` records the last update saved for every model. To stop cleanly after the next shared update, create an empty file named `stop` inside the output directory.
 
 ```bash
-for size in small medium large
-do
-  python -m barlatro.compare --models "runs/sizes/$size" --start 25000000 \
-    --episodes 1200 --out "runs/evaluation/$size"
-done
-python -m barlatro.evaluate --random --start 25000000 --episodes 1200 --out runs/evaluation/random
-python scripts/compare_sizes.py --models runs/sizes --results runs/evaluation
+python -m barlatro.pair --size all --device cpu --resume runs/bernstein --out runs/continued
 ```
 
-Compare win rates, distinct blinds, completed antes and decisions per game. Each size gets a `paired.csv` and `paired.json` with differences by deck, stake and pair. Each agent has its own game records and summary. `summary.csv` lists all six agents, including per-game averages, maxima and the first seed to match each maximum. The maxima for distinct blinds and antes can come from different games. `sizes.csv` compares larger and smaller networks on the same deals, separately for each reward.
+Omitting `--updates` on resume runs the remaining curriculum. The snapshot restores the optimizer, sampling stream, active games, stake assignments and reward histories. If a save was interrupted, use a complete directory under `snapshots/` as the resume source.
+
+## Evaluate
+
+Use a saved checkpoint for all three sizes. Evaluation covers all 120 deck–stake combinations equally, regardless of the training curriculum.
+
+```bash
+python -m barlatro.compare --models runs/bernstein --episodes 1200 --start 25000000 --random --out runs/evaluation
+python scripts/compare_sizes.py --models runs/bernstein --results runs/evaluation
+python scripts/plot_training.py --training runs/bernstein --out runs/learning.png
+```
+
+The reports include wins, mean reward, decisions per game, distinct blinds and antes cleared, and paired differences between network sizes. `credited_blinds` counts the distinct clears that actually paid the agent.
 
 ## Verify
 
@@ -113,7 +89,5 @@ cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
 python -m pytest -q
 ```
-
-For a decision trace add `--trace runs/game.jsonl` to `barlatro.evaluate` with one episode. With the optional [Jackdaw Python extension](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975) installed, `python -m barlatro.replay runs/game.jsonl` independently checks action legality, reward history and game outcomes.
 
 [Third-party notices](THIRD_PARTY_NOTICES.md)

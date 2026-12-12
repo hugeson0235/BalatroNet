@@ -4,32 +4,35 @@ import numpy as np
 import pytest
 
 
-def test_pair_command_starts_together_and_resumes(tmp_path, capsys):
+def test_command_starts_at_white_and_resumes(tmp_path):
     from barlatro.pair import main
 
     a, b = tmp_path / "a", tmp_path / "b"
-    opts = ["--device", "cpu", "--threads", "1", "--updates", "1", "--validation-games", "0"]
+    opts = [
+        "--size",
+        "small",
+        "--device",
+        "cpu",
+        "--threads",
+        "1",
+        "--updates",
+        "1",
+        "--validation-games",
+        "0",
+    ]
     main([*opts, "--out", str(a)])
-
-    def read(folder, method):
-        return [json.loads(s) for s in (folder / method / "events.jsonl").read_text().splitlines()]
-
-    blind, ante = read(a, "blind"), read(a, "ante")
-    for k in ("weights", "observation", "credited"):
-        assert blind[0][k] == ante[0][k]
-    for events, key in ((blind, "unique_blinds"), (ante, "unique_antes")):
-        assert events[1]["steps"] == 30720
-        assert events[1]["reward"] == events[1][key]
-    for x in ["blinds", "bosses", "unique_blinds", "unique_antes", "episodes", "actions"]:
-        assert blind[1][x] == ante[1][x]
     main([*opts, "--out", str(b), "--resume", str(a)])
-    for objective in ("blind", "ante"):
-        rows = read(b, objective)
-        assert rows[0]["event"] == "resume" and rows[0]["update"] == 1
-        assert rows[1]["steps"] == 61440
-        with np.load(b / objective / "resume.npz", allow_pickle=False) as file:
-            manifest = json.loads(file["manifest"].tobytes())
-            assert manifest["settings"]["reward"] == objective
-            assert manifest["steps"] == 61440
+    for index, folder in enumerate((a, b)):
+        logs = [json.loads(r) for r in (folder / "small" / "events.jsonl").read_text().splitlines()]
+        assert logs[0]["event"] == ("resume" if index else "start")
+        row = logs[1]
+        assert row["steps"] == (index + 1) * 30720
+        assert row["reward"] == (row["credited_blinds"] + 100 * row["win_events"]) / 100
+        assert row["curriculum_progress"] == index / 32767
+        assert (folder / "checkpoint.txt").read_text().strip() == str(index + 1)
+        with np.load(folder / "small" / "resume.npz", allow_pickle=False) as data:
+            info = json.loads(data["manifest"].tobytes())
+            assert info["settings"]["reward"] == "blind_win"
+            assert info["steps"] == row["steps"]
     with pytest.raises(SystemExit):
         main([*opts, "--out", str(b)])

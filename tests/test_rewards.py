@@ -1,41 +1,24 @@
-"""Reward ablation uses paired random initialization, legal moves and the same transitions."""
+"""Once-only clear rewards and independent voucher checks."""
 
 import json
 from pathlib import Path
 
 import numpy as np
 import pytest
-import torch
 from barlatro import _native as n
 from barlatro.sample import rows
-from barlatro.train import Settings, Trainer, reward_events
+from barlatro.train import Settings, reward_events
 
 
-def test_two_exclusive_objectives():
+def test_only_first_slot_and_first_victory_generate_rewards():
     with pytest.raises(ValueError, match="reward"):
-        Settings(reward="bonus")
-    tape = np.zeros((6, 1, n.META), dtype=np.float32)
-    tape[[0, 1, 2, 5], 0, n.FIRST_BLIND] = 1
-    tape[[2, 5], 0, n.FIRST_ANTE] = 1
-    tape[:, 0, 12] = 1
-    tape[[2, 4, 5], 0, 13] = 1
-    assert reward_events(tape, "blind").ravel().tolist() == [1, 1, 1, 0, 0, 1]
-    assert reward_events(tape, "ante").ravel().tolist() == [0, 0, 1, 0, 0, 1]
-
-
-def test_same_initial_policy_and_rollout(tmp_path):
-    torch.set_num_threads(1)
-    params = {"envs": 120, "horizon": 32, "minibatch": 240, "epochs": 1, "threads": 1}
-    a, b = [Trainer(Settings(reward=r, **params), tmp_path / r, "cpu") for r in ("blind", "ante")]
-    assert not a.optim.state and not b.optim.state
-    for x, y in zip(a.net.parameters(), b.net.parameters(), strict=True):
-        assert torch.equal(x, y)
-    for x, y in zip(a.collect()[0][:5], b.collect()[0][:5], strict=True):
-        np.testing.assert_array_equal(x, y)
-    b.save()
-    clone = Trainer.resume(b.out / "resume.npz", tmp_path / "resumed", "cpu")
-    assert clone.cfg.reward == "ante"
-    assert clone.sim.credited() == b.sim.credited()
+        Settings(reward="ante")
+    tape = np.zeros((6, 1, n.META), np.float32)
+    tape[[0, 1, 2], 0, n.CREDITED_BLIND] = 1
+    tape[2, 0, n.FIRST_WIN] = 1
+    tape[:, 0, n.FIRST_BLIND] = 1
+    tape[2:, 0, 4] = 1
+    np.testing.assert_allclose(reward_events(tape).ravel(), [0.01, 0.01, 1.01, 0, 0, 0])
 
 
 def test_ante_eight_credit_survives_resume():
@@ -84,6 +67,9 @@ def voucher_game():
                 "first_blind": bool(x[n.FIRST_BLIND]),
                 "first_ante": bool(x[n.FIRST_ANTE]),
                 "won": bool(x[4]),
+                "credited_blind": bool(x[n.CREDITED_BLIND]),
+                "first_win": bool(x[n.FIRST_WIN]),
+                "reward": (int(x[n.CREDITED_BLIND]) + 100 * int(x[n.FIRST_WIN])) / 100,
                 "done": bool(x[1]),
                 "truncated": bool(x[6]),
             }
@@ -114,12 +100,12 @@ def test_both_vouchers_allow_revisits_without_new_points():
     assert sum(d["first_ante"] for d in trace) == 4
 
 
-@pytest.mark.parametrize("objective,field", [("blind", "first_blind"), ("ante", "first_ante")])
-def test_upstream_checks_voucher_credit(tmp_path, objective, field):
+def test_upstream_checks_voucher_credit(tmp_path):
     pytest.importorskip("jackdaw._core")
     from barlatro.replay import verify
 
-    records = [{**d, "objective": objective, "reward": float(d[field])} for d in voucher_game()]
+    records = [{**d, "objective": "blind_win"} for d in voucher_game()]
+    assert sum(r["reward"] for r in records) == pytest.approx(0.14)
     trace = tmp_path / "vouchers.jsonl"
 
     def write():
