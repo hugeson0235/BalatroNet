@@ -131,6 +131,41 @@ def check_history(history, digest, meta):
     print(
         f"Verified {overall['decisions']:,} training decisions across {len(history['stages'])} stages"
     )
+    return seen
+
+
+def check_objective(folder, seen):
+    trial = json.loads((folder / "trial.json").read_text())
+    cfg = trial["settings"]
+    digest = hashlib.sha256((folder / "initial.npz").read_bytes()).hexdigest()
+    require(digest == cfg["initial_sha256"], "Wrong starting weights for objective comparison")
+    require(seen.get(digest) == cfg["initial_steps"], "Unknown starting checkpoint")
+    path = folder / "wins.csv"
+    columns = ["initial", "mix_0", "mix_55", "mix_85"]
+    with path.open() as stream:
+        header = stream.readline().strip().split(",")
+        require(header == ["update", "seed", *columns], "Objective CSV header")
+    data = np.loadtxt(path, delimiter=",", dtype=np.int64, skiprows=1, ndmin=2)
+    require(data.shape[1] == len(columns) + 2, "Objective CSV columns")
+    require(np.isin(data[:, 2:], [0, 1]).all(), "Invalid win indicator")
+    require(len(np.unique(data[:, 1])) == len(data), "Repeated development seed")
+    offset = 0
+    for check in trial["checks"]:
+        n = check["episodes"]
+        step = check["update"]
+        start = check["first_seed"]
+        rows = data[offset : offset + n]
+        require(n > 0 and len(rows) == n and (rows[:, 0] == step).all(), "Objective update")
+        require(np.array_equal(rows[:, 1], np.arange(start, start + n)), "Unmatched seeds")
+        require(check["results"]["initial"]["sha256"] == digest, "Wrong initial policy")
+        for i, name in enumerate(columns):
+            result = check["results"][name]
+            extra = 0 if i == 0 else step * cfg["envs"] * cfg["horizon"]
+            require(result["step"] == cfg["initial_steps"] + extra, "Objective step")
+            require(result["wins"] == rows[:, i + 2].sum(), f"Wrong win count for {name}")
+        offset += n
+    require(offset == len(data) > 0, "Missing or extra objective games")
+    print(f"Verified the objective comparison on {offset:,} matched deals")
 
 
 def check_breakdown(report, scores):
@@ -201,7 +236,8 @@ def main():
     _, meta = load_policy(weights)
     print("Policy SHA256", digest)
     history = json.loads((RESULTS / "history.json").read_text())
-    check_history(history, digest, meta)
+    seen = check_history(history, digest, meta)
+    check_objective(RESULTS / "objective", seen)
     if "snapshot" in history:
         check_snapshot(history["snapshot"], digest)
     evaluations = sorted(RESULTS.glob("*/evaluation.json"))

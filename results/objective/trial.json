@@ -1,0 +1,125 @@
+{
+  "source_revision": "175ba70d3e1dc6e5c95b7a86fe297a97336a888e",
+  "settings": {
+    "seed": 775042,
+    "cuda_graph": false,
+    "envs": 256,
+    "horizon": 128,
+    "threads": 1,
+    "minibatch": 4096,
+    "epochs": 4,
+    "gamma": 0.997,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "learning_rate": 0.00016,
+    "entropy": 0.01,
+    "target_kl": 0.018,
+    "win_bonus": 0.0,
+    "win_lambda": 0.98,
+    "win_warmup": 64,
+    "score_win_weight": 64.0,
+    "eval_every": 64,
+    "validation": 384,
+    "validation_start": 20010000,
+    "device": "cpu",
+    "hardware": "CPU",
+    "torch": "2.14.1+cpu",
+    "numpy": "2.5.5",
+    "python": "3.14.10",
+    "action_version": 3,
+    "policy_format": 3,
+    "features": 2240,
+    "initial_steps": 103809024,
+    "initial_sha256": "f60e4a659b2dcf2a3078b3c7ea8f4bcdc23bdd038b06c584a71d3bba470853b4",
+    "parameters": 379591
+  },
+  "mixes": [
+    0.0,
+    0.55,
+    0.85
+  ],
+  "validation_initial_sha256": "ffe3bd14c0c437e584532f84277ffd4c2e18ffb7d0d140bd5b52937a153e25d8",
+  "checks": [
+    {
+      "update": 64,
+      "first_seed": 22800000,
+      "episodes": 4096,
+      "results": {
+        "initial": {
+          "wins": 2806,
+          "sha256": "f60e4a659b2dcf2a3078b3c7ea8f4bcdc23bdd038b06c584a71d3bba470853b4",
+          "step": 103809024
+        },
+        "mix_0": {
+          "wins": 2739,
+          "sha256": "49162b5d6daa4ddf9fb8ac9f959ec8bad29ff44a25a0e8e66561608357f9e8ef",
+          "step": 105906176
+        },
+        "mix_55": {
+          "wins": 2832,
+          "sha256": "cb5e6e665787d35ed27434f9ef951e62fcc7c757c887631584d3a91f758f7592",
+          "step": 105906176
+        },
+        "mix_85": {
+          "wins": 2780,
+          "sha256": "e73e0e61b1c9ffeb4c5d4cd45be54baf27a872f6314ea9216488c1c9a960746b",
+          "step": 105906176
+        }
+      }
+    },
+    {
+      "update": 128,
+      "first_seed": 22810000,
+      "episodes": 4096,
+      "results": {
+        "initial": {
+          "wins": 2833,
+          "sha256": "f60e4a659b2dcf2a3078b3c7ea8f4bcdc23bdd038b06c584a71d3bba470853b4",
+          "step": 103809024
+        },
+        "mix_0": {
+          "wins": 2737,
+          "sha256": "2a7f3bb4187a7f434e3902bf209dcf566998cfeb2012ac5310d3252b962e9d66",
+          "step": 108003328
+        },
+        "mix_55": {
+          "wins": 2829,
+          "sha256": "badb7b3458b4ee7da76d92af1c3c14fdf3d5ecbfc763b26ab603d0a184306bbd",
+          "step": 108003328
+        },
+        "mix_85": {
+          "wins": 2951,
+          "sha256": "86e662172d511dbc56f7aca1e08cea901f88b86cd4142462c4bfdeadba3c8f02",
+          "step": 108003328
+        }
+      }
+    },
+    {
+      "update": 192,
+      "first_seed": 22820000,
+      "episodes": 12288,
+      "results": {
+        "initial": {
+          "wins": 8404,
+          "sha256": "f60e4a659b2dcf2a3078b3c7ea8f4bcdc23bdd038b06c584a71d3bba470853b4",
+          "step": 103809024
+        },
+        "mix_0": {
+          "wins": 7968,
+          "sha256": "403c88832058bff6bf593688a196c48766e04127428d16387825422eef96fa35",
+          "step": 110100480
+        },
+        "mix_55": {
+          "wins": 8675,
+          "sha256": "59da1f83c65c4415b6fa97ea885033ae2e87d9621e8de53fc15bfacac50f5f16",
+          "step": 110100480
+        },
+        "mix_85": {
+          "wins": 8469,
+          "sha256": "e1ababa39046ab1590638be44e5920c9581da83b10effbf80d3a4a466a9174d2",
+          "step": 110100480
+        }
+      }
+    }
+  ]
+}

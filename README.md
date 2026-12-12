@@ -111,6 +111,8 @@ Jackdaw supplies game transitions, a player-view observation and the legal actio
 
 A neural network scores each choice using shared weights. It starts with hand-written preferences and learns adjustments with proximal policy optimization (PPO). The progress reward combines Jackdaw's shaped reward with 0.15 per cleared blind. Beginning in stage C a second value estimate predicts the eventual win. The actor mixes separately normalized advantages for progress and winning. Evaluation uses greedy moves and actual game outcomes.
 
+In a [controlled CPU experiment](results/objective/README.md), three runs started from the same stage B weights. After 192 updates, the run with a 0.55 win mix won 70.6% of 12,288 development games. The progress-only run won 64.8%, and the run with a 0.85 mix won 68.9%. These results use one training seed per setting.
+
 ### Training record
 
 The [training history](results/history.json) covers 152,043,520 sampled decisions across 818,336 completed training games. The chart includes decisions made after the checkpoints selected for transfer. The published policy is from stage C, update 960. The history records the settings, source revisions, validation results and transfer comparisons. Each transfer uses the updated move generator and the same deals for all candidates.

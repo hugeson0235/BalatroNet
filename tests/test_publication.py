@@ -37,3 +37,30 @@ def test_publication_rejects_unreplayable_game_even_with_a_matching_checksum(tmp
     info["sha256"] = hashlib.sha256(snapshot.read_bytes()).hexdigest()
     with pytest.raises(ValueError, match="Replay"):
         check_snapshot(info, valid["sha256"])
+
+
+def test_objective_comparison_rejects_changes_to_matched_deals(tmp_path):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "verify_results.py"
+    check_objective = runpy.run_path(str(script))["check_objective"]
+    weights = tmp_path / "initial.npz"
+    weights.write_bytes(b"reference policy")
+    digest = hashlib.sha256(weights.read_bytes()).hexdigest()
+    cfg = {"initial_sha256": digest, "initial_steps": 128, "envs": 4, "horizon": 8}
+    rows = {
+        "initial": {"wins": 1, "step": 128, "sha256": digest},
+        "mix_0": {"wins": 1, "step": 160},
+        "mix_55": {"wins": 2, "step": 160},
+        "mix_85": {"wins": 1, "step": 160},
+    }
+    checks = [{"first_seed": 121, "update": 1, "episodes": 2, "results": rows}]
+    (tmp_path / "trial.json").write_text(json.dumps({"settings": cfg, "checks": checks}))
+    path = tmp_path / "wins.csv"
+    first = "update,seed,initial,mix_0,mix_55,mix_85\n1,121,1,0,1,1\n"
+    path.write_text(first + "1,122,0,1,1,0\n")
+    check_objective(tmp_path, {digest: 128})
+    path.write_text(first + "1,121,0,1,1,0\n")
+    with pytest.raises(ValueError, match="seed"):
+        check_objective(tmp_path, {digest: 128})
+    path.write_text(first + "1,122,0,1,0,0\n")
+    with pytest.raises(ValueError, match="win"):
+        check_objective(tmp_path, {digest: 128})
