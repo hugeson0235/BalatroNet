@@ -8,26 +8,27 @@
   },
   "model": {
     "file": "models/best.npz",
-    "sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d",
+    "sha256": "9418bfba6dccd27bd607d9303bd05ebf5421bb7368a167dd08b14d10d8305a6e",
     "metadata": {
       "action_version": 3,
-      "features": 2656,
-      "format": 4,
-      "hardware": "Tesla T4",
+      "features": 2688,
+      "format": 5,
+      "hardware": "CPU",
       "hidden": 256,
-      "seed": 300042,
-      "steps": 196083712
+      "seed": 400042,
+      "steps": 225443840
     },
-    "stage": "D",
-    "validation_update": 512
+    "stage": "E",
+    "validation_update": 0
   },
   "totals": {
-    "decisions": 212860928,
-    "updates": 6496,
-    "episodes": 1096273,
-    "wins": 556882,
-    "truncated": 0,
-    "training_seconds": 10586.832
+    "decisions": 238026752,
+    "updates": 7264,
+    "alternatives": 0,
+    "episodes": 1203140,
+    "wins": 639800,
+    "truncated": 1,
+    "training_seconds": 11877.072
   },
   "stages": [
     {
@@ -1570,6 +1571,7 @@
       "totals": {
         "decisions": 50331648,
         "updates": 1536,
+        "alternatives": 0,
         "episodes": 300997,
         "wins": 68985,
         "truncated": 0,
@@ -3281,6 +3283,7 @@
       "totals": {
         "decisions": 67108864,
         "updates": 2048,
+        "alternatives": 0,
         "episodes": 350911,
         "wins": 178244,
         "truncated": 0,
@@ -5009,6 +5012,7 @@
       "totals": {
         "decisions": 66060288,
         "updates": 2016,
+        "alternatives": 0,
         "episodes": 316135,
         "wins": 212522,
         "truncated": 0,
@@ -5501,6 +5505,390 @@
           "policy_loss": -0.0046419,
           "lr": 0.00013,
           "win_loss": 0.3486596
+        },
+        {
+          "step": 209715200,
+          "update": 928,
+          "updates": 32,
+          "episodes": 4410,
+          "seconds": 49.4366,
+          "wins": 3356,
+          "truncated": 0,
+          "blinds": 23.05351,
+          "kl": 0.0027548,
+          "entropy": 0.6511635,
+          "value_loss": 0.3734108,
+          "policy_loss": -0.0045526,
+          "lr": 0.00013,
+          "win_loss": 0.3489819
+        },
+        {
+          "step": 210763776,
+          "update": 960,
+          "updates": 32,
+          "episodes": 4388,
+          "seconds": 48.1258,
+          "wins": 3267,
+          "truncated": 0,
+          "blinds": 22.85711,
+          "kl": 0.002688,
+          "entropy": 0.6574249,
+          "value_loss": 0.3860668,
+          "policy_loss": -0.0048046,
+          "lr": 0.00013,
+          "win_loss": 0.3512635
+        },
+        {
+          "step": 211812352,
+          "update": 992,
+          "updates": 32,
+          "episodes": 4488,
+          "seconds": 49.242,
+          "wins": 3341,
+          "truncated": 0,
+          "blinds": 22.95388,
+          "kl": 0.0026499,
+          "entropy": 0.6253532,
+          "value_loss": 0.3924288,
+          "policy_loss": -0.0047652,
+          "lr": 0.00013,
+          "win_loss": 0.3574702
+        },
+        {
+          "step": 212860928,
+          "update": 1024,
+          "updates": 32,
+          "episodes": 4523,
+          "seconds": 47.4918,
+          "wins": 3421,
+          "truncated": 0,
+          "blinds": 22.81893,
+          "kl": 0.0026261,
+          "entropy": 0.6111037,
+          "value_loss": 0.3899911,
+          "policy_loss": -0.0044881,
+          "lr": 0.00013,
+          "win_loss": 0.3451428
+        },
+        {
+          "step": 213909504,
+          "update": 1056,
+          "updates": 32,
+          "episodes": 4457,
+          "seconds": 48.8798,
+          "wins": 3433,
+          "truncated": 0,
+          "blinds": 22.97195,
+          "kl": 0.0026697,
+          "entropy": 0.6106752,
+          "value_loss": 0.3712734,
+          "policy_loss": -0.0045682,
+          "lr": 0.00013,
+          "win_loss": 0.3320157
+        },
+        {
+          "step": 214958080,
+          "update": 1088,
+          "updates": 32,
+          "episodes": 4465,
+          "seconds": 49.4804,
+          "wins": 3376,
+          "truncated": 0,
+          "blinds": 22.80224,
+          "kl": 0.0026538,
+          "entropy": 0.6295637,
+          "value_loss": 0.3833524,
+          "policy_loss": -0.0047159,
+          "lr": 0.00013,
+          "win_loss": 0.3337951
+        },
+        {
+          "step": 216006656,
+          "update": 1120,
+          "updates": 32,
+          "episodes": 4310,
+          "seconds": 48.8388,
+          "wins": 3392,
+          "truncated": 0,
+          "blinds": 23.12088,
+          "kl": 0.0026679,
+          "entropy": 0.6566487,
+          "value_loss": 0.3373572,
+          "policy_loss": -0.0047752,
+          "lr": 0.00013,
+          "win_loss": 0.3072772
+        },
+        {
+          "step": 217055232,
+          "update": 1152,
+          "updates": 32,
+          "episodes": 4401,
+          "seconds": 47.8398,
+          "wins": 3396,
+          "truncated": 0,
+          "blinds": 22.97841,
+          "kl": 0.002615,
+          "entropy": 0.6532124,
+          "value_loss": 0.3698418,
+          "policy_loss": -0.0045264,
+          "lr": 0.00013,
+          "win_loss": 0.3292021
+        },
+        {
+          "step": 218103808,
+          "update": 1184,
+          "updates": 32,
+          "episodes": 4407,
+          "seconds": 47.992,
+          "wins": 3418,
+          "truncated": 0,
+          "blinds": 23.18017,
+          "kl": 0.0025023,
+          "entropy": 0.6531063,
+          "value_loss": 0.3633545,
+          "policy_loss": -0.0046199,
+          "lr": 0.00013,
+          "win_loss": 0.3381157
+        },
+        {
+          "step": 219152384,
+          "update": 1216,
+          "updates": 32,
+          "episodes": 4506,
+          "seconds": 48.8226,
+          "wins": 3545,
+          "truncated": 0,
+          "blinds": 23.35486,
+          "kl": 0.0024862,
+          "entropy": 0.6218678,
+          "value_loss": 0.3461271,
+          "policy_loss": -0.0043865,
+          "lr": 0.00013,
+          "win_loss": 0.3292127
+        },
+        {
+          "step": 220200960,
+          "update": 1248,
+          "updates": 32,
+          "episodes": 4475,
+          "seconds": 49.1771,
+          "wins": 3513,
+          "truncated": 0,
+          "blinds": 23.32268,
+          "kl": 0.002667,
+          "entropy": 0.6120078,
+          "value_loss": 0.3498458,
+          "policy_loss": -0.0044919,
+          "lr": 0.00013,
+          "win_loss": 0.3306136
+        },
+        {
+          "step": 221249536,
+          "update": 1280,
+          "updates": 32,
+          "episodes": 4405,
+          "seconds": 48.313,
+          "wins": 3436,
+          "truncated": 0,
+          "blinds": 23.41975,
+          "kl": 0.0026864,
+          "entropy": 0.6227983,
+          "value_loss": 0.3443871,
+          "policy_loss": -0.0044965,
+          "lr": 0.00013,
+          "win_loss": 0.3257198
+        },
+        {
+          "step": 222298112,
+          "update": 1312,
+          "updates": 32,
+          "episodes": 4507,
+          "seconds": 49.5977,
+          "wins": 3470,
+          "truncated": 0,
+          "blinds": 22.96517,
+          "kl": 0.0025886,
+          "entropy": 0.6397126,
+          "value_loss": 0.3717681,
+          "policy_loss": -0.0043844,
+          "lr": 0.00013,
+          "win_loss": 0.3329268
+        },
+        {
+          "step": 223346688,
+          "update": 1344,
+          "updates": 32,
+          "episodes": 4517,
+          "seconds": 74.7174,
+          "wins": 3532,
+          "truncated": 0,
+          "blinds": 23.19349,
+          "kl": 0.002613,
+          "entropy": 0.6442698,
+          "value_loss": 0.3591892,
+          "policy_loss": -0.0042447,
+          "lr": 0.00013,
+          "win_loss": 0.3342701
+        },
+        {
+          "step": 224395264,
+          "update": 1376,
+          "updates": 32,
+          "episodes": 4467,
+          "seconds": 104.5391,
+          "wins": 3485,
+          "truncated": 0,
+          "blinds": 23.15939,
+          "kl": 0.0026299,
+          "entropy": 0.6531887,
+          "value_loss": 0.3629178,
+          "policy_loss": -0.0042815,
+          "lr": 0.00013,
+          "win_loss": 0.3274103
+        },
+        {
+          "step": 225443840,
+          "update": 1408,
+          "updates": 32,
+          "episodes": 4399,
+          "seconds": 59.0278,
+          "wins": 3432,
+          "truncated": 1,
+          "blinds": 23.35963,
+          "kl": 0.0024555,
+          "entropy": 0.6619878,
+          "value_loss": 0.3500943,
+          "policy_loss": -0.0044893,
+          "lr": 0.00013,
+          "win_loss": 0.3427516
+        },
+        {
+          "step": 226492416,
+          "update": 1440,
+          "updates": 32,
+          "episodes": 4414,
+          "seconds": 58.2074,
+          "wins": 3530,
+          "truncated": 0,
+          "blinds": 23.4488,
+          "kl": 0.0025669,
+          "entropy": 0.6500984,
+          "value_loss": 0.3328807,
+          "policy_loss": -0.0043648,
+          "lr": 0.00013,
+          "win_loss": 0.3097814
+        },
+        {
+          "step": 227540992,
+          "update": 1472,
+          "updates": 32,
+          "episodes": 4494,
+          "seconds": 62.101,
+          "wins": 3477,
+          "truncated": 0,
+          "blinds": 23.15688,
+          "kl": 0.0025763,
+          "entropy": 0.6577287,
+          "value_loss": 0.371754,
+          "policy_loss": -0.004244,
+          "lr": 0.00013,
+          "win_loss": 0.3416111
+        },
+        {
+          "step": 228589568,
+          "update": 1504,
+          "updates": 32,
+          "episodes": 4483,
+          "seconds": 48.6998,
+          "wins": 3466,
+          "truncated": 0,
+          "blinds": 23.11287,
+          "kl": 0.0024107,
+          "entropy": 0.6571449,
+          "value_loss": 0.3819041,
+          "policy_loss": -0.0044372,
+          "lr": 0.00013,
+          "win_loss": 0.3410302
+        },
+        {
+          "step": 229638144,
+          "update": 1536,
+          "updates": 32,
+          "episodes": 4426,
+          "seconds": 47.9965,
+          "wins": 3508,
+          "truncated": 0,
+          "blinds": 23.3127,
+          "kl": 0.0024085,
+          "entropy": 0.6729688,
+          "value_loss": 0.344658,
+          "policy_loss": -0.0043187,
+          "lr": 0.00013,
+          "win_loss": 0.3228068
+        },
+        {
+          "step": 230686720,
+          "update": 1568,
+          "updates": 32,
+          "episodes": 4475,
+          "seconds": 48.5847,
+          "wins": 3522,
+          "truncated": 0,
+          "blinds": 23.19754,
+          "kl": 0.0024235,
+          "entropy": 0.659015,
+          "value_loss": 0.3636198,
+          "policy_loss": -0.0043192,
+          "lr": 0.00013,
+          "win_loss": 0.3353334
+        },
+        {
+          "step": 231735296,
+          "update": 1600,
+          "updates": 32,
+          "episodes": 4530,
+          "seconds": 50.6793,
+          "wins": 3561,
+          "truncated": 0,
+          "blinds": 23.15475,
+          "kl": 0.0024644,
+          "entropy": 0.6405543,
+          "value_loss": 0.3658548,
+          "policy_loss": -0.0043299,
+          "lr": 0.00013,
+          "win_loss": 0.318313
+        },
+        {
+          "step": 232783872,
+          "update": 1632,
+          "updates": 32,
+          "episodes": 4482,
+          "seconds": 51.2448,
+          "wins": 3536,
+          "truncated": 0,
+          "blinds": 23.33958,
+          "kl": 0.0025775,
+          "entropy": 0.6379784,
+          "value_loss": 0.3424687,
+          "policy_loss": -0.0045889,
+          "lr": 0.00013,
+          "win_loss": 0.3212298
+        },
+        {
+          "step": 233832448,
+          "update": 1664,
+          "updates": 32,
+          "episodes": 4438,
+          "seconds": 51.2039,
+          "wins": 3505,
+          "truncated": 0,
+          "blinds": 23.35128,
+          "kl": 0.0026169,
+          "entropy": 0.643436,
+          "value_loss": 0.3535321,
+          "policy_loss": -0.0044541,
+          "lr": 0.00013,
+          "win_loss": 0.3313836
         }
       ],
       "validation": [
@@ -5662,6 +6050,126 @@
             0.8411948519248127
           ],
           "length": 230.93229166666666,
+          "truncated": 0
+        },
+        {
+          "event": "validation",
+          "step": 212860928,
+          "update": 1024,
+          "score": 131.794921875,
+          "best": true,
+          "sha256": "3e405ab4dd8966ddb3e8b95292540903feaa2bc8a6263a08304637083bae7a5b",
+          "episodes": 1536,
+          "blinds": 23.711588541666668,
+          "blinds_sem": 0.1308537619966944,
+          "ante": 8.41796875,
+          "wins": 1297,
+          "win_rate": 0.8444010416666666,
+          "win_rate_95": [
+            0.8254169321616094,
+            0.8616667893081851
+          ],
+          "length": 233.79622395833334,
+          "truncated": 0
+        },
+        {
+          "event": "validation",
+          "step": 217055232,
+          "update": 1152,
+          "score": 129.12434895833331,
+          "best": false,
+          "sha256": "8ff206fdfb690f58fee3e11470c43bd0a011d86a49aa20c27287df8e79b4a423",
+          "episodes": 1536,
+          "blinds": 23.541015625,
+          "blinds_sem": 0.1400019994858904,
+          "ante": 8.330078125,
+          "wins": 1267,
+          "win_rate": 0.8248697916666666,
+          "win_rate_95": [
+            0.8050582360674129,
+            0.8430604350354746
+          ],
+          "length": 230.10091145833334,
+          "truncated": 0
+        },
+        {
+          "event": "validation",
+          "step": 221249536,
+          "update": 1280,
+          "score": 129.478515625,
+          "best": false,
+          "sha256": "4ef9d63828b788d18163e4b9db73a89a1c57ed6d8614643bef951be4ccbfdf7e",
+          "episodes": 1536,
+          "blinds": 23.561848958333332,
+          "blinds_sem": 0.13630994163567378,
+          "ante": 8.350260416666666,
+          "wins": 1271,
+          "win_rate": 0.8274739583333334,
+          "win_rate_95": [
+            0.8077674764564157,
+            0.8455465346953929
+          ],
+          "length": 223.93619791666666,
+          "truncated": 0
+        },
+        {
+          "event": "validation",
+          "step": 225443840,
+          "update": 1408,
+          "score": 132.6171875,
+          "best": true,
+          "sha256": "c82ff57c25a73cc4e258a488b161ee6960726a6a845126404863346320095505",
+          "episodes": 1536,
+          "blinds": 24.033854166666668,
+          "blinds_sem": 0.12166116256602165,
+          "ante": 8.493489583333334,
+          "wins": 1303,
+          "win_rate": 0.8483072916666666,
+          "win_rate_95": [
+            0.8295001535186338,
+            0.865376578024542
+          ],
+          "length": 228.04361979166666,
+          "truncated": 0
+        },
+        {
+          "event": "validation",
+          "step": 229638144,
+          "update": 1536,
+          "score": 131.48111979166669,
+          "best": false,
+          "sha256": "39dabb0e2a1b1bd870f7965717e046e1d3d5ebac765ba43cada49514a49809a8",
+          "episodes": 1536,
+          "blinds": 23.814453125,
+          "blinds_sem": 0.12867184244977956,
+          "ante": 8.427083333333334,
+          "wins": 1292,
+          "win_rate": 0.8411458333333334,
+          "win_rate_95": [
+            0.822017291479272,
+            0.8585722549293715
+          ],
+          "length": 224.68880208333334,
+          "truncated": 0
+        },
+        {
+          "event": "validation",
+          "step": 233832448,
+          "update": 1664,
+          "score": 131.005859375,
+          "best": false,
+          "sha256": "56554fd6c273f4961fe6b22a2f6e03921e66ad317904f052286c939e6186e92f",
+          "episodes": 1536,
+          "blinds": 23.755859375,
+          "blinds_sem": 0.13285167959437894,
+          "ante": 8.416015625,
+          "wins": 1287,
+          "win_rate": 0.837890625,
+          "win_rate_95": [
+            0.8186203445004374,
+            0.8554750268470548
+          ],
+          "length": 225.70052083333334,
           "truncated": 0
         }
       ],
@@ -5977,21 +6485,405 @@
         "source_revision": "7598ece45b768de92212952d8688944b4a223944",
         "wheel_sha256": "4413081415aebf2dcce57c9e647b5e256ea601a83c9b41980afbbd0f4e723678"
       },
+      "interruption": {
+        "reason": "Colab allocation ended before the next snapshot finished transferring",
+        "completed_updates": 1807,
+        "archived_updates": 1664,
+        "discarded_decisions": 4685824,
+        "counts_are_lower_bounds": true,
+        "last_observed_validation": {
+          "update": 1792,
+          "episodes": 1536,
+          "wins": 1327,
+          "truncated": 0
+        }
+      },
       "totals": {
-        "decisions": 29360128,
-        "updates": 896,
-        "episodes": 128230,
-        "wins": 97131,
+        "decisions": 54525952,
+        "updates": 1664,
+        "alternatives": 0,
+        "episodes": 235097,
+        "wins": 180049,
+        "truncated": 1,
+        "training_seconds": 2686.028
+      }
+    },
+    {
+      "name": "E",
+      "source_revision": "aff79bf6eef67c325366e41737d9fdbbdb68334a",
+      "wheel_sha256": "992d78e47f702f9f4afef4ee9eee62f64d7724d3a3d2cab8a3118e05886bd7c5",
+      "settings": {
+        "seed": 400042,
+        "cuda_graph": false,
+        "envs": 256,
+        "horizon": 128,
+        "threads": 2,
+        "minibatch": 4096,
+        "epochs": 4,
+        "gamma": 0.997,
+        "gae_lambda": 0.95,
+        "clip": 0.2,
+        "learning_rate": 0.000115,
+        "entropy": 0.004,
+        "target_kl": 0.018,
+        "win_bonus": 0.0,
+        "win_mix": 0.9,
+        "paired_mix": 0.18,
+        "symmetric": true,
+        "win_lambda": 0.98,
+        "win_warmup": 0,
+        "score_win_weight": 256.0,
+        "eval_every": 128,
+        "validation": 1536,
+        "validation_start": 20050000,
+        "device": "cpu",
+        "hardware": "CPU",
+        "torch": "2.14.1+cpu",
+        "numpy": "2.5.5",
+        "python": "3.14.10",
+        "action_version": 3,
+        "policy_format": 5,
+        "features": 2688,
+        "initial_steps": 225443840,
+        "initial_sha256": "b63068f57530f178d70d71d949640b44167ec23d226d5a1a8d51b2bfe8222abb",
+        "parameters": 403143
+      },
+      "train": [],
+      "validation": [
+        {
+          "event": "validation",
+          "step": 225443840,
+          "update": 0,
+          "score": 250.68880208333334,
+          "best": true,
+          "sha256": "9418bfba6dccd27bd607d9303bd05ebf5421bb7368a167dd08b14d10d8305a6e",
+          "episodes": 1536,
+          "blinds": 24.35546875,
+          "blinds_sem": 0.10704739673294643,
+          "ante": 8.624348958333334,
+          "wins": 1358,
+          "win_rate": 0.8841145833333334,
+          "win_rate_95": [
+            0.8671402026926422,
+            0.8991724545231967
+          ],
+          "length": 228.41927083333334,
+          "truncated": 0
+        }
+      ],
+      "transfer": {
+        "first_seed": 23240000,
+        "weight": 256.0,
+        "device": "cpu",
+        "batch": 256,
+        "candidates": [
+          {
+            "checkpoint": "late-three.npz",
+            "sha256": "b63068f57530f178d70d71d949640b44167ec23d226d5a1a8d51b2bfe8222abb",
+            "step": 225443840,
+            "score": 251.10986328125,
+            "episodes": 4096,
+            "blinds": 24.23486328125,
+            "blinds_sem": 0.07023288275005014,
+            "ante": 8.586669921875,
+            "wins": 3630,
+            "win_rate": 0.88623046875,
+            "win_rate_95": [
+              0.8761421890699558,
+              0.8955949699835345
+            ],
+            "length": 227.272705078125,
+            "truncated": 0,
+            "parents": [
+              {
+                "sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d",
+                "step": 196083712,
+                "weight": 0.3333333333333333
+              },
+              {
+                "sha256": "eef8d02ebb7702d465b7f8f677607b6fd2102c722a1165b3a4f4ada19a34dcf3",
+                "step": 204472320,
+                "weight": 0.3333333333333333
+              },
+              {
+                "sha256": "c82ff57c25a73cc4e258a488b161ee6960726a6a845126404863346320095505",
+                "step": 225443840,
+                "weight": 0.3333333333333333
+              }
+            ]
+          },
+          {
+            "checkpoint": "last-two.npz",
+            "sha256": "a93394f5f764b779e41760cc06ffe08b07c258dfe4f891d5589dd4d7db32b49e",
+            "step": 225443840,
+            "score": 247.040771484375,
+            "episodes": 4096,
+            "blinds": 24.103271484375,
+            "blinds_sem": 0.0739184665297673,
+            "ante": 8.533203125,
+            "wins": 3567,
+            "win_rate": 0.870849609375,
+            "win_rate_95": [
+              0.8602306604389107,
+              0.8807736029000601
+            ],
+            "length": 227.849853515625,
+            "truncated": 0,
+            "parents": [
+              {
+                "sha256": "eef8d02ebb7702d465b7f8f677607b6fd2102c722a1165b3a4f4ada19a34dcf3",
+                "step": 204472320,
+                "weight": 0.5
+              },
+              {
+                "sha256": "c82ff57c25a73cc4e258a488b161ee6960726a6a845126404863346320095505",
+                "step": 225443840,
+                "weight": 0.5
+              }
+            ]
+          },
+          {
+            "checkpoint": "late-biased.npz",
+            "sha256": "3894dd06dcebcdd540332b6d7698004f3abaac06fe0dc8c04b1dcf543ce65fa1",
+            "step": 225443840,
+            "score": 250.800537109375,
+            "episodes": 4096,
+            "blinds": 24.238037109375,
+            "blinds_sem": 0.07011430136894704,
+            "ante": 8.588134765625,
+            "wins": 3625,
+            "win_rate": 0.885009765625,
+            "win_rate_95": [
+              0.8748774303742215,
+              0.8944206099717673
+            ],
+            "length": 227.032958984375,
+            "truncated": 0,
+            "parents": [
+              {
+                "sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d",
+                "step": 196083712,
+                "weight": 0.25
+              },
+              {
+                "sha256": "eef8d02ebb7702d465b7f8f677607b6fd2102c722a1165b3a4f4ada19a34dcf3",
+                "step": 204472320,
+                "weight": 0.25
+              },
+              {
+                "sha256": "c82ff57c25a73cc4e258a488b161ee6960726a6a845126404863346320095505",
+                "step": 225443840,
+                "weight": 0.5
+              }
+            ]
+          },
+          {
+            "checkpoint": "spread-four.npz",
+            "sha256": "38a0be10de4841a77c695b27330148ab2dc6324215684ff811162182640bac17",
+            "step": 225443840,
+            "score": 248.4091796875,
+            "episodes": 4096,
+            "blinds": 24.2216796875,
+            "blinds_sem": 0.06957474200196348,
+            "ante": 8.574951171875,
+            "wins": 3587,
+            "win_rate": 0.875732421875,
+            "win_rate_95": [
+              0.8652763775266004,
+              0.8854843606423766
+            ],
+            "length": 221.438720703125,
+            "truncated": 0,
+            "parents": [
+              {
+                "sha256": "833d59c496c7d486ad19ce7738fa87ae4adfb5d358e644880c592ffc07c5c2ab",
+                "step": 179306496,
+                "weight": 0.25
+              },
+              {
+                "sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d",
+                "step": 196083712,
+                "weight": 0.25
+              },
+              {
+                "sha256": "eef8d02ebb7702d465b7f8f677607b6fd2102c722a1165b3a4f4ada19a34dcf3",
+                "step": 204472320,
+                "weight": 0.25
+              },
+              {
+                "sha256": "c82ff57c25a73cc4e258a488b161ee6960726a6a845126404863346320095505",
+                "step": 225443840,
+                "weight": 0.25
+              }
+            ]
+          },
+          {
+            "checkpoint": "all-five.npz",
+            "sha256": "3d7c6f1dec765635b535943a89b7b8ad6bc42c0da657b259b17d5a0de33dccfb",
+            "step": 225443840,
+            "score": 249.982177734375,
+            "episodes": 4096,
+            "blinds": 24.294677734375,
+            "blinds_sem": 0.06690507072443694,
+            "ante": 8.606689453125,
+            "wins": 3611,
+            "win_rate": 0.881591796875,
+            "win_rate_95": [
+              0.8713379539693884,
+              0.891130553995596
+            ],
+            "length": 223.57373046875,
+            "truncated": 0,
+            "parents": [
+              {
+                "sha256": "833d59c496c7d486ad19ce7738fa87ae4adfb5d358e644880c592ffc07c5c2ab",
+                "step": 179306496,
+                "weight": 0.2
+              },
+              {
+                "sha256": "0366c93322917bd1612343a4885b3b3c56fbd1386ecae4213190437c36dd7184",
+                "step": 191889408,
+                "weight": 0.2
+              },
+              {
+                "sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d",
+                "step": 196083712,
+                "weight": 0.2
+              },
+              {
+                "sha256": "eef8d02ebb7702d465b7f8f677607b6fd2102c722a1165b3a4f4ada19a34dcf3",
+                "step": 204472320,
+                "weight": 0.2
+              },
+              {
+                "sha256": "c82ff57c25a73cc4e258a488b161ee6960726a6a845126404863346320095505",
+                "step": 225443840,
+                "weight": 0.2
+              }
+            ]
+          },
+          {
+            "checkpoint": "middle-two.npz",
+            "sha256": "7cca38a512dfcec05275b3c1e79a9591a10ba1e3a710e3869461f93c3331e5f1",
+            "step": 204472320,
+            "score": 246.001708984375,
+            "episodes": 4096,
+            "blinds": 24.064208984375,
+            "blinds_sem": 0.07459641018959781,
+            "ante": 8.522216796875,
+            "wins": 3551,
+            "win_rate": 0.866943359375,
+            "win_rate_95": [
+              0.8561975725255366,
+              0.8770015109494291
+            ],
+            "length": 227.33203125,
+            "truncated": 0,
+            "parents": [
+              {
+                "sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d",
+                "step": 196083712,
+                "weight": 0.5
+              },
+              {
+                "sha256": "eef8d02ebb7702d465b7f8f677607b6fd2102c722a1165b3a4f4ada19a34dcf3",
+                "step": 204472320,
+                "weight": 0.5
+              }
+            ]
+          },
+          {
+            "checkpoint": "d-768.npz",
+            "sha256": "eef8d02ebb7702d465b7f8f677607b6fd2102c722a1165b3a4f4ada19a34dcf3",
+            "step": 204472320,
+            "score": 243.032958984375,
+            "episodes": 4096,
+            "blinds": 24.032958984375,
+            "blinds_sem": 0.0751547511160619,
+            "ante": 8.5,
+            "wins": 3504,
+            "win_rate": 0.85546875,
+            "win_rate_95": [
+              0.8443671805043688,
+              0.8659041871200824
+            ],
+            "length": 234.24609375,
+            "truncated": 0
+          },
+          {
+            "checkpoint": "d-1408.npz",
+            "sha256": "c82ff57c25a73cc4e258a488b161ee6960726a6a845126404863346320095505",
+            "step": 225443840,
+            "score": 243.943115234375,
+            "episodes": 4096,
+            "blinds": 24.068115234375,
+            "blinds_sem": 0.07364643151961202,
+            "ante": 8.521240234375,
+            "wins": 3518,
+            "win_rate": 0.85888671875,
+            "win_rate_95": [
+              0.8478886002014501,
+              0.8692122998040055
+            ],
+            "length": 228.565185546875,
+            "truncated": 0
+          },
+          {
+            "checkpoint": "d-512.npz",
+            "sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d",
+            "step": 196083712,
+            "score": 238.863525390625,
+            "episodes": 4096,
+            "blinds": 23.738525390625,
+            "blinds_sem": 0.07812956362333308,
+            "ante": 8.43701171875,
+            "wins": 3442,
+            "win_rate": 0.84033203125,
+            "win_rate_95": [
+              0.8287962055079064,
+              0.8512300901435256
+            ],
+            "length": 222.08251953125,
+            "truncated": 0
+          },
+          {
+            "checkpoint": "d-0.npz",
+            "sha256": "833d59c496c7d486ad19ce7738fa87ae4adfb5d358e644880c592ffc07c5c2ab",
+            "step": 179306496,
+            "score": 236.3896484375,
+            "episodes": 4096,
+            "blinds": 24.0771484375,
+            "blinds_sem": 0.06866948692124604,
+            "ante": 8.499755859375,
+            "wins": 3397,
+            "win_rate": 0.829345703125,
+            "win_rate_95": [
+              0.8175172629900953,
+              0.8405569642938229
+            ],
+            "length": 208.56201171875,
+            "truncated": 0
+          }
+        ],
+        "selected": "late-three.npz",
+        "selected_sha256": "b63068f57530f178d70d71d949640b44167ec23d226d5a1a8d51b2bfe8222abb"
+      },
+      "totals": {
+        "decisions": 0,
+        "updates": 0,
+        "alternatives": 0,
+        "episodes": 0,
+        "wins": 0,
         "truncated": 0,
-        "training_seconds": 1395.788
+        "training_seconds": 0
       }
     }
   ],
   "snapshot": {
     "file": "models/best-resume.npz",
-    "sha256": "15e75e0d993714d8794be024ec5db9fbd8004b5b3619dff93e31174f6e3a252f",
-    "steps": 196083712,
-    "updates": 512,
-    "best_sha256": "025c68ee823a83bee5810364f4d56420c36f1890d012f17b0bcff2b16ebced4d"
+    "sha256": "f6ebe64a2483464888c022f0daa93a0ac4dd8aef1cd491d49e5e493e18dd729d",
+    "steps": 225443840,
+    "updates": 0,
+    "best_sha256": "9418bfba6dccd27bd607d9303bd05ebf5421bb7368a167dd08b14d10d8305a6e"
   }
 }

@@ -6,16 +6,16 @@ Train and evaluate a Balatro reinforcement learning agent with PyTorch and [Jack
 
 ## Trained policy
 
-The [published policy](models/best.npz) won **3,474 of 4,096 development games (84.8%)**. Its weights come from 196,083,712 training decisions on a Colab Tesla T4. These results guide development. The final test deals remain separate.
+The [published policy](models/best.npz) won **3,609 of 4,096 development games (88.1%)**. Its latest contributing checkpoint reached 225,443,840 training decisions on a Colab Tesla T4. These results guide development. The final test deals remain separate.
 
 | Agent | Wins | Win rate | 95% interval | Blinds per game |
 |---|---:|---:|---:|---:|
-| Trained policy | 3,474 | 84.8% | 83.7% to 85.9% | 23.91 |
+| Trained policy | 3,609 | 88.1% | 87.1% to 89.1% | 24.31 |
 | Same move generator without learning | 101 | 2.5% | 2.0% to 3.0% | 10.96 |
 
-The agents played the [same deals](results/development/evaluation.json), starting at seed 21,000,000. Learning improved the win rate by **82.3 percentage points** (paired 95% interval 81.2 to 83.5 points). Both agents finished every game within the decision cap. The [game records](results/development) include every seed and outcome.
+The agents played the [same deals](results/development/evaluation.json), starting at seed 21,000,000. Learning improved the win rate by **85.6 percentage points** (paired 95% interval 84.6 to 86.7 points). Both agents finished every game within the decision cap. The [game records](results/development) include every seed and outcome.
 
-The largest source of losses was **Violet Vessel**. The agent lost 100 of its 487 encounters there, accounting for 16.1% of the 622 losses. The [breakdown](results/development/evaluation.json) covers all blinds and action counts.
+The largest source of losses was **Violet Vessel**. The agent lost 83 of its 499 encounters there, accounting for 17.0% of the 487 losses. The [breakdown](results/development/evaluation.json) covers all blinds and action counts.
 
 ![Sampled training and greedy validation win rates by stage](results/training.png)
 
@@ -72,8 +72,8 @@ PYTHONPATH=python ../jackdaw-balatro/.venv/bin/python -m barlatro.replay results
 # Fine-tune with fresh seeds and a new optimizer.
 python -m barlatro.train --device cuda --out runs/tune --updates 512 \
     --init models/best.npz --seed 9000042 --cuda-graph \
-    --learning-rate 0.00013 --entropy 0.006 --validation 512 \
-    --eval-every 64 --score-win-weight 128 --win-mix 0.9 --win-warmup 0
+    --learning-rate 0.000115 --entropy 0.004 --validation 512 \
+    --eval-every 64 --score-win-weight 256 --win-mix 0.9 --win-warmup 0 --paired-mix 0.18 --symmetric
 
 # Continue from the last validation of that run.
 python -m barlatro.train --device cuda --out runs/continued \
@@ -124,26 +124,39 @@ Jackdaw supplies game transitions, a player-view observation and the legal actio
 
 A neural network scores each choice using shared weights. It starts with hand-written preferences and learns adjustments with proximal policy optimization (PPO). The progress reward combines Jackdaw's shaped reward with 0.15 per cleared blind. Beginning in stage C a second value estimate predicts the eventual win. The actor mixes separately normalized advantages for progress and winning. Evaluation uses greedy moves and actual game outcomes.
 
-In stage D, the agent tracks the next blind while shopping, evaluates upcoming boss costs and estimates how its purchases can strengthen Constellation and Hologram. It still chooses among legal actions based on visible information. The training pass scores only legal choices, while CUDA graph rollouts keep fixed shapes.
+From stage D onward, the agent tracks the next blind while shopping, evaluates upcoming boss costs and estimates how its purchases can strengthen Constellation and Hologram. It still chooses among legal actions based on visible information. The training pass scores only legal choices, while CUDA graph rollouts keep fixed shapes.
+
+Stage E also remembers the last six scores awarded and the most recent score for each hand type. The agent can compare scores it actually achieved with the chips and hands remaining in the current round, the next blind and the upcoming boss. At update zero the new inputs have zero weights. Training can learn how much to use them.
+
+The [checkpoint comparison](results/progress) follows the releases on the same 4,096 development deals.
 
 In a [controlled CPU experiment](results/objective/README.md), three runs started from the same stage B weights. After 192 updates, the run with a 0.55 win mix won 70.6% of 12,288 development games. The progress-only run won 64.8%, and the run with a 0.85 mix won 68.9%. These results use one training seed per setting.
 
 Stage C stopped after update 2,077 when an unfinished game had no legal move. The training totals include the first 2,016 updates, through the last saved checkpoint. Stage D treats such a game as truncated. The trainer keeps the outcome in the statistics and starts a new game in that slot.
 
-You can add `--paired-mix 0.18` to a training run with a positive `--win-mix`. The policy samples two legal actions independently from the same observation. It commits to the first action before seeing the results. When the actions differ, a temporary copy of the simulator plays the second. The win critic estimates the chance of success after each action and uses the actual result for a game that has ended. The difference adds a training signal to the actor. Only the first action advances the game. Evaluation never tries alternative outcomes.
+The Colab session ended during stage D. We recovered training records through update 1,664 and weights through update 1,408. We saw at least 143 more updates before the session ended. They are excluded from the totals and from the weights used for stage E.
+
+Stage E starts from an equal average of the stage D weights saved at updates 512, 768 and 1,408. On 4,096 development deals starting at seed 23,240,000, this average won 3,630 games (88.6%). The strongest individual checkpoint in that comparison won 3,518 (85.9%). The ten candidates and their input hashes are recorded in the [training history](results/history.json).
+
+A [second CPU experiment](results/paired) compared three ways of weighting an extra sampled move. With the original one-sided update, a 0.18 mix led after 64 and 128 updates. After 256 updates it won 83.0% of 8,192 games, close to 83.2% for the control. A 0.45 mix won 76.8%.
+
+Stage E uses `--paired-mix 0.18 --symmetric` during training. The policy samples two legal actions independently from the same observation. It commits to the first action before seeing the results. When the actions differ, a temporary copy of the simulator plays the second. The win critic estimates the chance of success after each action and uses the actual result for a game that has ended. The difference adds equal and opposite signals to the scores of the two sampled actions. The first action also receives the advantage estimated from the subsequent trajectory. Only the first action advances the game. Evaluation never tries alternative outcomes.
 
 ### Training record
 
-The [training history](results/history.json) covers 212,860,928 sampled decisions across 1,096,273 completed training games. The chart includes decisions made after the checkpoints selected for transfer. The published policy is from stage D, update 512. The history records the settings, source revisions, validation results and transfer comparisons. Each transfer uses the next stage’s move generator and the same deals for all candidates.
+The [training history](results/history.json) covers 238,026,752 sampled decisions and 1,203,140 training games, including one that ended early.
 
-| Stage | Starting step | New decisions | Games | Validation games | Win weight | Win mix |
-|---|---:|---:|---:|---:|---:|---:|
-| A | New policy | 50,331,648 | 300,997 | 256 | 8 | 0 |
-| B | 49,283,072 | 67,108,864 | 350,911 | 512 | 16 | 0 |
-| C | 116,391,936 | 66,060,288 | 316,135 | 1,024 | 64 | 0.55 |
-| D | 179,306,496 | 29,360,128 | 128,230 | 1,536 | 128 | 0.9 |
+The chart counts all archived training, including work after a checkpoint chosen for transfer. Step numbers track the selected sequence of checkpoints. An average inherits the highest step number of its inputs. The published policy is from stage E, update 0. The published snapshot starts this stage with the selected weights and a fresh optimizer. The history records the settings, source revisions, validation results and transfer comparisons. Each transfer uses the next stage’s move generator and the same deals for all candidates.
 
-The selection score is mean blinds cleared plus the win weight times the fraction won. The win mix controls how much the actor learns from the win advantage after warm-up. Vouchers such as Hieroglyph can lower the current ante, so winning games can clear more than 24 blinds.
+| Stage | Hardware | Starting step | New decisions | Games | Validation games | Win weight | Win mix | Paired mix |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| A | Tesla T4 | New policy | 50,331,648 | 300,997 | 256 | 8 | 0 | 0 |
+| B | Tesla T4 | 49,283,072 | 67,108,864 | 350,911 | 512 | 16 | 0 | 0 |
+| C | Tesla T4 | 116,391,936 | 66,060,288 | 316,135 | 1,024 | 64 | 0.55 | 0 |
+| D | Tesla T4 | 179,306,496 | 54,525,952 | 235,097 | 1,536 | 128 | 0.9 | 0 |
+| E | CPU | 225,443,840 | 0 | 0 | 1,536 | 256 | 0.9 | 0.18 |
+
+The selection score is mean blinds cleared plus the win weight times the fraction won. The win mix sets the share of the actor’s advantage that comes from the win objective after warm-up. The paired mix controls how much of that signal comes from comparing two actions. Vouchers such as Hieroglyph can lower the current ante, so winning games can clear more than 24 blinds.
 
 | Split | Seeds | Purpose |
 |---|---|---|

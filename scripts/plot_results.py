@@ -59,7 +59,7 @@ def learning_curve(history: dict, output: Path):
                 if event["sha256"] == history["model"]["sha256"]:
                     marker = vx, vy
             width = stage["totals"]["decisions"] / 1e6
-            if width > total * 0.038:
+            if width > total * 0.038 or idx == len(history["stages"]) - 1:
                 ax.text(
                     (last + 0.5 * width + 0.006 * total) / (total * 1.018),
                     1.028,
