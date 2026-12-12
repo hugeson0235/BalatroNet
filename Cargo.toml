@@ -1,0 +1,23 @@
+[package]
+name = "barlatro-moves"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bytemuck = "1"
+pyo3 = { version = "0.30.1", features = ["abi3-py312"] }
+mimalloc = { version = "0.1.52", default-features = false }
+rayon = "1.11"
+jackdaw-env = { git = "https://github.com/TylerFlar/jackdaw-balatro.git", rev = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975" }
+jackdaw-core = { git = "https://github.com/TylerFlar/jackdaw-balatro.git", rev = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975" }
+jackdaw-data = { git = "https://github.com/TylerFlar/jackdaw-balatro.git", rev = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"
