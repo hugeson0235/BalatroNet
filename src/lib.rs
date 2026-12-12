@@ -14,7 +14,7 @@ use jackdaw_core::card::{Card, Facing};
 use jackdaw_core::run::RunSpec;
 use jackdaw_core::state::Phase;
 use jackdaw_data::centers;
-use jackdaw_env::env::{EnvConfig, GYM_OBS_LEN, GymEnv};
+use jackdaw_env::env::{EnvConfig, GYM_OBS_LEN, GymEnv, StepResult};
 use jackdaw_env::reward::{Reward, ShapedWeights};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
@@ -102,7 +102,10 @@ impl Lane {
         for &i in &steps {
             self.memory.observe(&self.env.game().gs);
             let result = self.env.step(i as usize).map_err(|e| e.to_string())?;
-            if result.not_ported.is_some() || result.transition.done() {
+            if result.not_ported.is_some()
+                || result.transition.done()
+                || self.env.table().is_empty()
+            {
                 return Err("Checkpoint contains a finished game".into());
             }
         }
@@ -110,7 +113,7 @@ impl Lane {
         Ok(())
     }
 
-    fn encode(&mut self, row: &mut [f32]) {
+    fn encode(&mut self, row: &mut [f32]) -> Result<(), String> {
         let (state, candidates) = row[META..].split_at_mut(STATE);
         self.env.write_obs(&mut state[..GYM_OBS_LEN]);
         self.n = moves::encode(
@@ -120,12 +123,15 @@ impl Lane {
             &mut self.indices,
             &self.memory,
         );
-        assert!(self.n > 0 && self.n <= OPTIONS);
+        if self.n == 0 {
+            return Err("Expected at least one action in a new or restored game".into());
+        }
+        Ok(())
     }
 
     fn transition(&mut self, selected: usize, row: &mut [f32], auto: bool) -> Result<(), String> {
         row.fill(0.0);
-        if self.env.ended() {
+        if self.env.table().is_empty() {
             // Finish a fixed seed batch without playing any extra episodes.
             row[META + STATE] = 1.;
             return Ok(());
@@ -133,10 +139,29 @@ impl Lane {
         self.memory.observe(&self.env.game().gs);
         let index = self.indices[selected];
         let result = self.env.step(index).map_err(|e| e.to_string())?;
+        self.finish(index, result, row, auto)
+    }
+
+    fn finish(
+        &mut self,
+        index: usize,
+        result: StepResult,
+        row: &mut [f32],
+        auto: bool,
+    ) -> Result<(), String> {
         if let Some(e) = result.not_ported {
             return Err(e);
         }
-        let done = result.transition.done();
+        // Very rarely Jackdaw returns a live transition with no legal moves.
+        // End this lane once, without taking an invented action or bootstrapping.
+        let stalled = !result.transition.done() && self.env.table().is_empty();
+        if stalled {
+            eprintln!(
+                "No legal moves: start={} episode={} history={:?} last={index}",
+                self.start, self.episodes, self.history
+            );
+        }
+        let done = result.transition.done() || stalled;
         let cleared = result.transition.blind_beaten();
         // Give early blinds a useful signal even before the ante-scaled term grows.
         row[0] = result.reward as f32 + if cleared { 0.15 } else { 0. };
@@ -145,7 +170,7 @@ impl Lane {
         row[3] = self.env.max_ante as f32;
         row[4] = f32::from(self.env.episode_won);
         row[5] = self.env.episode_length as f32;
-        row[6] = f32::from(result.truncated());
+        row[6] = f32::from(result.truncated() || stalled);
         row[7] = index as f32;
         if done {
             if !auto {
@@ -159,8 +184,7 @@ impl Lane {
             // The Jackdaw table has at most 500 slots.
             self.history.push(index as u16);
         }
-        self.encode(row);
-        Ok(())
+        self.encode(row)
     }
 }
 
@@ -214,7 +238,7 @@ impl Batch {
                     .map(|((seed, episode), row)| {
                         let mut lane = Lane::new(seed, max_steps)?;
                         lane.restore(episode)?;
-                        lane.encode(row);
+                        lane.encode(row)?;
                         Ok(lane)
                     })
                     .collect::<Result<Vec<_>, String>>()
@@ -281,7 +305,7 @@ impl Batch {
             .lanes
             .get(lane)
             .ok_or_else(|| PyValueError::new_err("Unknown lane"))?;
-        if l.env.ended() || choice >= l.n {
+        if l.env.table().is_empty() || choice >= l.n {
             return Err(PyValueError::new_err(
                 "Expected an available move in a live game",
             ));
@@ -345,7 +369,7 @@ impl Batch {
             .lanes
             .get(lane)
             .ok_or_else(|| PyValueError::new_err("Unknown lane"))?;
-        if l.env.ended() {
+        if l.env.table().is_empty() {
             return Ok(Vec::new());
         }
         Ok(l.indices[..l.n].to_vec())
@@ -366,4 +390,53 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("ACTION_VERSION", jackdaw_env::ACTION_VERSION)?;
     m.add("CENTERS", jackdaw_data::CENTERS.len())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_empty_table_does_not_create_a_move() {
+        let mut lane = Lane::new(340, 1).unwrap();
+        lane.env.step(0).unwrap();
+        assert!(lane.env.table().is_empty());
+        let mut row = [0.0; ROW];
+        let (state, candidates) = row[META..].split_at_mut(STATE);
+        assert_eq!(
+            moves::encode(
+                &lane.env,
+                state,
+                candidates,
+                &mut lane.indices,
+                &lane.memory,
+            ),
+            0
+        );
+        assert!(candidates.iter().all(|x| *x == 0.0));
+    }
+
+    #[test]
+    fn no_successor_actions_truncates_only_the_affected_episode() {
+        for auto in [true, false] {
+            let mut lane = Lane::new(340, 1).unwrap();
+            let mut row = [0.0; ROW];
+            let mut result = lane.env.step(0).unwrap();
+            // Reproduce a table with no actions and a live transition. Jackdaw
+            // normally clears the table when the step limit fires.
+            assert!(lane.env.table().is_empty());
+            result.transition.truncated = false;
+            assert!(!result.transition.done());
+            lane.finish(0, result, &mut row, auto).unwrap();
+            assert_eq!((row[1], row[4], row[5], row[6]), (1., 0., 1., 1.));
+            assert!(lane.history.is_empty());
+            assert_eq!(lane.episodes, u64::from(auto));
+            assert_eq!(lane.env.table().is_empty(), !auto);
+            assert!(row[META + STATE] > 0.);
+            if !auto {
+                lane.transition(0, &mut row, false).unwrap();
+                assert!(row[..META].iter().all(|x| *x == 0.0));
+            }
+        }
+    }
 }

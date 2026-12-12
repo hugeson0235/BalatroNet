@@ -286,7 +286,10 @@ pub fn encode(
         choices.push(choice);
     }
     if choices.is_empty() {
-        choices.push(Choice::new(0, table[0]));
+        let Some(&first) = table.first() else {
+            return 0;
+        };
+        choices.push(Choice::new(0, first));
     }
     crate::context::enrich(gs, state, &mut choices, &table);
     crate::project::enrich(gs, state, &mut choices, &table);
