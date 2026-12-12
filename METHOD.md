@@ -1,4 +1,4 @@
-# How baRLatro learns
+# How BalatroNet learns
 
 The agent learns from its own games in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). Each of six PyTorch policies plays all 15 decks at all eight stakes. There is no other player to imitate. The agent starts from random weights with an empty Adam optimizer and newly dealt games. No teacher games, opening book, hand recommendations or Joker rankings are loaded.
 

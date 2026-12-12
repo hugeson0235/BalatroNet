@@ -1,8 +1,8 @@
-# baRLatro
+# BalatroNet
 
 How do network size and reward timing affect learning in Balatro? Six PPO-Clip agents play [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975) across **15 decks and eight stakes**.
 
-[Run on Colab](https://colab.research.google.com/github/hugeson0235/baRLatro/blob/main/notebooks/train.ipynb) · [Training method](METHOD.md) · [Tests](tests)
+[Run on Colab](https://colab.research.google.com/github/hugeson0235/BalatroNet/blob/main/notebooks/train.ipynb) · [Training method](METHOD.md) · [Tests](tests)
 
 ## Three sizes, two rewards
 
@@ -36,11 +36,11 @@ Jackdaw supplies the legal actions. The learner scores every valid target of the
 
 ## Run all six from scratch
 
-The [Colab notebook](https://colab.research.google.com/github/hugeson0235/baRLatro/blob/main/notebooks/train.ipynb) runs the experiment on one GPU. For local training use Python 3.12 or newer, Git, a C toolchain and [rustup](https://rustup.rs/). No game installation or assets are required.
+The [Colab notebook](https://colab.research.google.com/github/hugeson0235/BalatroNet/blob/main/notebooks/train.ipynb) runs the experiment on one GPU. For local training use Python 3.12 or newer, Git, a C toolchain and [rustup](https://rustup.rs/). No game installation or assets are required.
 
 ```bash
-git clone https://github.com/hugeson0235/baRLatro.git
-cd baRLatro
+git clone https://github.com/hugeson0235/BalatroNet.git
+cd BalatroNet
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
