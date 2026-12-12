@@ -64,3 +64,74 @@ def test_objective_comparison_rejects_changes_to_matched_deals(tmp_path):
     path.write_text(first + "1,122,0,1,0,0\n")
     with pytest.raises(ValueError, match="win"):
         check_objective(tmp_path, {digest: 128})
+
+
+def history_check():
+    script = Path(__file__).resolve().parents[1] / "scripts" / "verify_results.py"
+    check = runpy.run_path(str(script))["check_history"]
+    meta = {"steps": 64}
+    cfg = {"initial_steps": 0, "envs": 4, "horizon": 8, "eval_every": 2, "validation": 4}
+    window = {
+        "updates": 2,
+        "update": 2,
+        "wins": 1,
+        "episodes": 2,
+        "step": 64,
+        "seconds": 1.0,
+        "truncated": 0,
+    }
+    record = {
+        "blinds": 2.0,
+        "episodes": 4,
+        "wins": 1,
+        "win_rate": 0.25,
+        "score": 4.0,
+        "truncated": 0,
+    }
+    totals = {"decisions": 64, "updates": 2, "episodes": 2, "wins": 1, "truncated": 0}
+    stage = {
+        "name": "A",
+        "settings": cfg,
+        "train": [window],
+        "totals": totals,
+        "validation": [
+            dict(record, step=0, update=0, sha256="start", best=True),
+            dict(record, step=64, update=2, sha256="end", best=False),
+        ],
+    }
+    model = {"metadata": meta, "sha256": "end", "stage": "A", "validation_update": 2}
+    report = {"model": model, "totals": totals.copy(), "stages": [stage]}
+    return lambda: check(report, "end", meta), report, stage
+
+
+def test_history_does_not_credit_updates_lost_on_interruption():
+    check, _, stage = history_check()
+    check()
+    stage["interruption"] = {
+        "completed_updates": 3,
+        "archived_updates": 2,
+        "discarded_decisions": 32,
+    }
+    check()
+    stage["interruption"]["discarded_decisions"] = 64
+    with pytest.raises(ValueError, match="discarded"):
+        check()
+
+
+def test_history_counts_alternative_moves_separately():
+    check, report, stage = history_check()
+    stage["settings"]["paired_mix"] = 0.2
+    stage["totals"]["alternatives"] = report["totals"]["alternatives"] = 9
+    stage["train"][0]["alternatives"] = 9
+    check()
+    report["totals"]["alternatives"] = 10
+    with pytest.raises((AssertionError, ValueError), match="alternatives"):
+        check()
+    report["totals"]["alternatives"] = 9
+    stage["settings"]["paired_mix"] = 0.0
+    with pytest.raises(ValueError, match="alternate"):
+        check()
+    stage["settings"]["paired_mix"] = 0.2
+    stage["train"][0]["alternatives"] = 65
+    with pytest.raises(ValueError, match="alternate"):
+        check()

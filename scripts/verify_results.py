@@ -82,6 +82,7 @@ def check_history(history, digest, meta):
     selected = False
     counts = ("decisions", "updates", "episodes", "wins", "truncated")
     overall = dict.fromkeys(counts, 0)
+    branches = 0
     for stage in history["stages"]:
         cfg = stage["settings"]
         initial = cfg["initial_steps"]
@@ -92,9 +93,15 @@ def check_history(history, digest, meta):
         if initial:
             require(seen.get(cfg["initial_sha256"]) == initial, "Unverified warm start")
         computed = dict.fromkeys(counts, 0)
+        alternatives = 0
         for window in stage["train"]:
             for key in counts[1:]:
                 computed[key] += window[key]
+            # Only primary actions advance the live games and the training step.
+            extra = window.get("alternatives", 0)
+            limit = width * window["updates"] if cfg.get("paired_mix") else 0
+            require(isinstance(extra, int) and 0 <= extra <= limit, "Invalid alternate move count")
+            alternatives += extra
             require(window["update"] == computed["updates"], "Training log contains a gap")
             require(window["step"] == initial + window["update"] * width, "Incorrect step")
             require(0 <= window["wins"] <= window["episodes"], "Impossible win count")
@@ -104,6 +111,17 @@ def check_history(history, digest, meta):
                 "Invalid count of truncated training games",
             )
         computed["decisions"] = computed["updates"] * width
+        if "interruption" in stage:
+            stop = stage["interruption"]
+            missing = stop["completed_updates"] - computed["updates"]
+            require(stop["archived_updates"] == computed["updates"], "Wrong archive boundary")
+            require(
+                missing >= 0 and stop["discarded_decisions"] == missing * width,
+                "Incorrect discarded decision count",
+            )
+        if cfg.get("paired_mix") or "alternatives" in stage["totals"]:
+            computed["alternatives"] = alternatives
+        branches += alternatives
         compare(stage["totals"], computed, stage["name"])
         for key in counts:
             overall[key] += computed[key]
@@ -126,6 +144,8 @@ def check_history(history, digest, meta):
             ):
                 require(row["step"] == meta["steps"], "Selected model has inconsistent steps")
                 selected = True
+    if branches or "alternatives" in history["totals"]:
+        overall["alternatives"] = branches
     compare(history["totals"], overall, "Training total")
     require(selected, "Missing validation record for selected policy")
     print(
