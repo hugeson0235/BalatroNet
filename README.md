@@ -2,6 +2,8 @@
 
 Train and evaluate a Balatro reinforcement learning agent with PyTorch and [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro). The task is to beat Ante 8 on Red Deck at White Stake. Everything runs inside the simulator. No game installation or game assets are required.
 
+[Open the training notebook in Google Colab](https://colab.research.google.com/github/hugeson0235/baRLatro/blob/main/notebooks/train.ipynb). Choose a T4 GPU. The notebook installs the simulator, checks the model checksum and shows how to train and download a policy.
+
 ## Quick start
 
 Use Python 3.12 or newer, [rustup](https://rustup.rs/), a C toolchain and Git. The Rust version and the Jackdaw commit are pinned. On Linux, create an isolated environment and install the package.
