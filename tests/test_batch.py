@@ -193,3 +193,30 @@ def test_blind_breakdown_counts_live_decisions_once():
     stopped = Breakdown()
     evaluate(None, seeds, max_steps=1, breakdown=stopped)
     assert not sum(stopped.losses.values())
+
+
+@pytest.mark.parametrize("skip_first", [False, True])
+def test_shop_forecasts_the_next_blind_select_screen(skip_first):
+    # A shop's raw on-deck slot can still refer to the round just played.
+    batch = Batch(list(range(32)), threads=1)
+    frame = unpack(batch.observe())
+    visits = set()
+    for step in range(100):
+        x = torch.from_numpy(frame[:, META:])
+        state, moves = split(x)
+        choices = prior(x).argmax(1)
+        if skip_first and step == 0:
+            assert (moves[:, 1, 1] == 3).all()
+            choices.fill_(1)
+        leaving = moves[torch.arange(32), choices, 1] == 6
+        frame = unpack(batch.step(choices.tolist()))
+        if leaving.any():
+            after = torch.from_numpy(frame[:, META:])[leaving]
+            assert (after[:, 0] == 1).all()
+            boss = after[:, 9]
+            torch.testing.assert_close(state[leaving, 667], boss)
+            torch.testing.assert_close(state[leaving, 669], boss * state[leaving, 668])
+            visits.update(after[:, 7:10].argmax(1).tolist())
+        if visits == {0, 1, 2}:
+            break
+    assert visits == {0, 1, 2}

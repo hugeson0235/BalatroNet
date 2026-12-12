@@ -2,11 +2,26 @@
 //! entries and first 32 move entries keep the original model's layout.
 use jackdaw_core::card::{Card, EditionKind, Facing, Seal};
 use jackdaw_core::hand_eval::HandType;
-use jackdaw_core::state::{BlindSlot, GameState};
+use jackdaw_core::state::{BlindSlot, GameState, Phase};
 use jackdaw_data::CenterSet;
 use jackdaw_env::action::{ActionType as T, FactoredAction};
 
 use crate::moves::{Choice, target};
+
+/// Identify the current or upcoming blind from visible round progress.
+/// In shops, the on-deck slot is refreshed only after leaving the shop.
+/// Packs may be opened there or as a result of skipping a blind.
+pub(super) fn next_blind(gs: &GameState) -> Option<BlindSlot> {
+    if matches!(gs.phase, Phase::Shop | Phase::PackOpening) {
+        return BlindSlot::ALL.into_iter().find(|&slot| {
+            !matches!(
+                gs.round_resets.blind_state(slot),
+                "Defeated" | "Skipped" | "Hide"
+            )
+        });
+    }
+    gs.blind_on_deck
+}
 
 fn planet(key: &str) -> Option<HandType> {
     use HandType::*;
@@ -185,7 +200,7 @@ fn tactical_score(gs: &GameState, a: FactoredAction, choice: &Choice) -> f32 {
             10.
         }
         T::NextRound => {
-            let last = rr.ante >= gs.win_ante && gs.blind_on_deck == Some(BlindSlot::Boss);
+            let last = rr.ante >= gs.win_ante && next_blind(gs) == Some(BlindSlot::Boss);
             let late = rr.ante >= gs.win_ante - 1.;
             if last && gs.dollars > 4. {
                 -4. - f32::from(gs.dollars > 12.)
@@ -259,9 +274,9 @@ pub fn enrich(gs: &GameState, state: &mut [f32], choices: &mut [Choice], table: 
     stats[18] = f32::from(rr.boss_rerolled);
     stats[19] = visible_jokers / 5.;
     stats[20] = offer_count / 3.;
-    stats[21] = f32::from(gs.blind_on_deck == Some(BlindSlot::Boss));
+    stats[21] = f32::from(next_blind(gs) == Some(BlindSlot::Boss));
     stats[22] = f32::from(rr.ante >= gs.win_ante);
-    stats[23] = f32::from(rr.ante >= gs.win_ante && gs.blind_on_deck == Some(BlindSlot::Boss));
+    stats[23] = f32::from(rr.ante >= gs.win_ante && next_blind(gs) == Some(BlindSlot::Boss));
     stats[24] = (gs.consumable_slots - gs.areas.consumables().len() as f64) as f32 / 2.;
     stats[25] = (gs.current_round.reroll_cost_increase / 10.).min(5.) as f32;
 

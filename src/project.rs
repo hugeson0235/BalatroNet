@@ -126,7 +126,7 @@ fn exit_adjustment(ante: f64, dollars: f64) -> f32 {
 pub fn enrich(gs: &GameState, state: &mut [f32], choices: &mut [Choice], table: &[FactoredAction]) {
     let rr = &gs.round_resets;
     let remaining = (((gs.win_ante - rr.ante) * 3.) as f32
-        + match gs.blind_on_deck {
+        + match crate::context::next_blind(gs) {
             Some(BlindSlot::Small) => 2.,
             Some(BlindSlot::Big) => 1.,
             _ => 0.,

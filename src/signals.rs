@@ -80,7 +80,7 @@ pub fn enrich(gs: &GameState, state: &mut [f32], choices: &mut [Choice], table: 
         .round_resets
         .blind_choice(BlindSlot::Boss)
         .map(|b| b.key());
-    let boss_next = gs.blind_on_deck == Some(BlindSlot::Boss);
+    let boss_next = crate::context::next_blind(gs) == Some(BlindSlot::Boss);
     let danger = matches!(
         boss,
         Some("bl_needle" | "bl_wall" | "bl_eye" | "bl_final_vessel" | "bl_final_heart")
@@ -222,6 +222,26 @@ mod tests {
         assert_eq!(x[71], 1.);
         play_signals(&mut x, true, &[0.; 16], 0.9, 1.);
         assert_eq!(x[71], 0.);
+    }
+
+    #[test]
+    fn pack_and_shop_account_for_skips_and_the_new_ante() {
+        use crate::context::next_blind;
+        use BlindSlot::{Big, Boss, Small};
+        let mut game = fixture(&["c_hermit"]);
+        let gs = &mut game.gs;
+        gs.blind_on_deck = Some(Small);
+        for phase in [Phase::Shop, Phase::PackOpening] {
+            gs.phase = phase;
+            gs.round_resets.set_blind_state(Small, "Upcoming");
+            gs.round_resets.set_blind_state(Big, "Upcoming");
+            gs.round_resets.set_blind_state(Boss, "Upcoming");
+            assert_eq!(next_blind(gs), Some(Small));
+            gs.round_resets.set_blind_state(Small, "Skipped");
+            assert_eq!(next_blind(gs), Some(Big));
+            gs.round_resets.set_blind_state(Big, "Defeated");
+            assert_eq!(next_blind(gs), Some(Boss));
+        }
     }
 
     #[test]
