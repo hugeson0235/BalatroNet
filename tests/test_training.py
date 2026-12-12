@@ -41,6 +41,7 @@ def small(**overrides):
         {"win_lambda": -0.01},
         {"win_warmup": -1},
         {"paired_mix": 0.2},
+        {"win_mix": 0.9, "symmetric": True},
         {"paired_mix": -0.1, "win_mix": 0.8},
         {"paired_mix": 1.01, "win_mix": 0.8},
     ],
@@ -144,9 +145,12 @@ def test_invalid_checkpoint_is_rejected(tmp_path):
         load_policy(file)
 
 
-@pytest.mark.parametrize(("mix", "paired"), [(0.0, 0.0), (0.55, 0.0), (0.85, 0.3)])
-def test_resume_matches_continuous_training(tmp_path, mix, paired):
-    cfg = small(horizon=48, win_mix=mix, paired_mix=paired)
+@pytest.mark.parametrize(
+    ("mix", "paired", "symmetric"),
+    [(0.0, 0.0, False), (0.55, 0.0, False), (0.85, 0.3, False), (0.85, 0.3, True)],
+)
+def test_resume_matches_continuous_training(tmp_path, mix, paired, symmetric):
+    cfg = small(horizon=48, win_mix=mix, paired_mix=paired, symmetric=symmetric)
     original = Trainer(tmp_path / "a", cfg, "cpu")
     original.run(2, verbose=False)
     snapshot = tmp_path / "saved.npz"
@@ -448,3 +452,36 @@ def test_paired_training_rollout_branches_once_per_changed_move(tmp_path):
     assert 0 < record["alternatives"] < cfg.envs * cfg.horizon
     assert record["step"] == cfg.envs * cfg.horizon
     assert np.isfinite(record["kl"])
+
+
+def test_symmetric_actor_uses_opposite_effects_and_unchanged_critic():
+    trans = torch.zeros((1, 3, 5))
+    trans[0, :, 1] = 1
+    trans[0, 0, 4] = 1
+    value = torch.zeros(1, 3, 2)
+    boot = torch.zeros(3, 2)
+    cfg = small(win_mix=1.0, paired_mix=1.0, symmetric=True, win_warmup=0)
+    paired = (torch.tensor([0, 1]), torch.tensor([0.25, 0.35]))
+    actor, critic = targets(trans, value, boot, cfg, 0, paired=paired)
+    _, single = targets(trans, value, boot, small(win_mix=1.0), 0)
+    effect = torch.tensor([0.75, -0.35, 0.0])
+    expected = effect / effect.square().mean().sqrt() * 0.5
+    torch.testing.assert_close(actor, torch.stack((expected, -expected), dim=1))
+    torch.testing.assert_close(critic, single)
+    assert torch.isfinite(actor).all()
+
+
+def test_symmetric_sampler_logs_both_choices_and_handles_repetitions(tmp_path):
+    cfg = small(win_mix=0.9, paired_mix=0.18, symmetric=True, win_warmup=0)
+    trainer = Trainer(tmp_path, cfg, "cpu")
+    advantage, returns = trainer.rollout()
+    assert advantage.shape == (cfg.envs * cfg.horizon, 2)
+    assert returns.shape == advantage.shape
+    act = trainer.actions.flatten(0, 1)
+    different = act[:, 0] != act[:, 1]
+    assert trainer.alternatives == different.sum() > 0
+    assert not advantage[~different, 1].count_nonzero()
+    with torch.no_grad():
+        logits, _ = trainer.model(trainer.x.flatten(0, 1))
+        expected = logits.log_softmax(1).gather(1, act)
+        torch.testing.assert_close(trainer.lp.flatten(0, 1), expected, rtol=1e-4, atol=1e-5)

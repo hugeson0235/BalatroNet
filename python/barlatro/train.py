@@ -41,6 +41,7 @@ class Settings:
     win_bonus: float = 0.0
     win_mix: float = 0.0
     paired_mix: float = 0.0
+    symmetric: bool = False
     win_lambda: float = 0.98
     win_warmup: int = 64
     score_win_weight: float = 8.0
@@ -70,6 +71,8 @@ class Settings:
             raise ValueError("Invalid win advantage settings")
         if not 0 <= self.paired_mix <= 1 or (self.paired_mix and not self.win_mix):
             raise ValueError("A paired mix in (0, 1] requires a win critic")
+        if self.symmetric and not self.paired_mix:
+            raise ValueError("Symmetric updates require paired samples")
         if self.win_bonus < 0 or self.score_win_weight < 0:
             raise ValueError("Win weights must be nonnegative")
         if self.envs * self.horizon % self.minibatch:
@@ -141,6 +144,21 @@ def targets(
             main = torch.where(done > 0, trans[:, :, 4], following)
             diff = torch.zeros_like(main)
             diff.view(-1)[rows] = main.flatten()[rows] - alternative
+            if cfg.symmetric:
+                # Share the pairwise signal across the two independent draws.
+                # The second draw has no trajectory, so only the first sees GAE.
+                # The signed differences have zero mean across the two draws.
+                # The scale before splitting the effect keeps its magnitude
+                # comparable with ordinary PPO. With no distinct moves,
+                # both halves vanish and the trajectory still contributes.
+                effect = diff / diff.square().mean().sqrt().clamp_min(1e-8)
+                paired_actor = blend * cfg.paired_mix * effect
+                core = (1.0 - blend) * actor + blend * (1.0 - cfg.paired_mix) * win_advantage
+                scale = (core + paired_actor).square().mean().sqrt().clamp_min(1e-8)
+                half = 0.5 * paired_actor
+                both = torch.stack((core + half, -half), -1) / scale
+                returns = torch.stack((a + reward_value, win_return), -1)
+                return both.flatten(0, 1), returns.flatten(0, 1)
             win_advantage = torch.lerp(win_advantage, normalize(diff), cfg.paired_mix)
         actor = normalize((1.0 - blend) * actor + blend * win_advantage)
     return actor.flatten(), torch.stack((a + reward_value, win_return), -1).flatten(0, 1)
@@ -212,8 +230,9 @@ class Trainer:
             raise ValueError("Training seeds overlap the validation set")
         shape = (cfg.horizon, cfg.envs)
         self.x = torch.empty((*shape, FEATURES), device=self.device)
-        self.actions = torch.empty(shape, dtype=torch.long, device=self.device)
-        self.lp = torch.empty(shape, device=self.device)
+        action_shape = (*shape, 2) if cfg.symmetric else shape
+        self.actions = torch.empty(action_shape, dtype=torch.long, device=self.device)
+        self.lp = torch.empty(action_shape, device=self.device)
         self.v = torch.empty((*shape, 2), device=self.device)
         self.transitions = np.empty((*shape, META), np.float32)
         self.hardware = (
@@ -257,6 +276,8 @@ class Trainer:
         if self.cfg.paired_mix:
             noise = torch.empty_like(logits).exponential_().log_()
             actions = torch.stack((actions, (logits - noise).argmax(1)), dim=1)
+            if self.cfg.symmetric:
+                lp = logits.log_softmax(-1).gather(1, actions)
         return actions, lp, value
 
     def _graph_actions(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor]:
@@ -304,7 +325,7 @@ class Trainer:
             self.x[t].copy_(torch.from_numpy(self.frame[:, META:]))
             actions, self.lp[t], self.v[t] = act(self.x[t])
             if cfg.paired_mix:
-                self.actions[t].copy_(actions[:, 0])
+                self.actions[t].copy_(actions if cfg.symmetric else actions[:, 0])
                 main, lanes, other = self.sim.paired_step(actions.tolist())
                 self.frame = unpack(main)
                 if lanes:
@@ -325,20 +346,24 @@ class Trainer:
     def optimize(self, advantages, returns):
         cfg = self.cfg
         x = self.x.flatten(0, 1)
-        actions, logp = self.actions.flatten(), self.lp.flatten()
+        actions = self.actions.view(len(x), -1)
+        logp = self.lp.view_as(actions)
+        weights = advantages.view_as(actions)
         metrics = []
         for _ in range(cfg.epochs):
             epoch = []
             for ix in torch.randperm(len(x), device=self.device).split(cfg.minibatch):
                 logits, estimates = self.model(x[ix], dual=True)
                 all_logp = logits.log_softmax(-1)
-                new = all_logp.gather(1, actions[ix, None]).squeeze(-1)
+                new = all_logp.gather(1, actions[ix])
                 diff = new - logp[ix]
                 ratio = diff.exp()
-                a = advantages[ix]
-                actor = -torch.minimum(
-                    a * ratio, a * ratio.clamp(1.0 - cfg.clip, 1.0 + cfg.clip)
-                ).mean()
+                a = weights[ix]
+                actor = (
+                    -torch.minimum(a * ratio, a * ratio.clamp(1.0 - cfg.clip, 1.0 + cfg.clip))
+                    .sum(dim=-1)
+                    .mean()
+                )
                 value = 0.5 * (returns[ix, 0] - estimates[:, 0]).square().mean()
                 win_loss = value.new_zeros(())
                 if cfg.win_mix:
