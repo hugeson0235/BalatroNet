@@ -42,6 +42,13 @@ def dense_draw(logits, uniform):
 
 def counter_uniforms(seeds, step, stream):
     """Two SplitMix64 variates per decision, independent of the evaluation batch."""
+    # A live evaluation batch can contain games at different steps. Advance
+    # each lane by the same two SplitMix64 increments as the scalar path.
+    if np.ndim(step):
+        seeds = np.asarray(seeds, dtype=np.uint64) + np.asarray(step, dtype=np.uint64) * np.uint64(
+            0x3C6EF372FE94F82A
+        )
+        step = 0
     offset = (int(stream) + (2 * int(step) + 1) * 0x9E3779B97F4A7C15) % (1 << 64)
     x = (
         np.asarray(seeds, dtype=np.uint64)[None, :]

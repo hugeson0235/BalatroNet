@@ -22,6 +22,7 @@ def evaluate(
     stream=85307,
     trace=None,
     progress=None,
+    reuse=True,
 ):
     if count < 1 or batch < 1 or start < 0:
         raise ValueError("Expected a positive game and batch count with a non-negative seed")
@@ -31,14 +32,20 @@ def evaluate(
         from .policy import act
 
         net.eval()
-    for offset in range(0, count, batch):
+    games = schedule(count, deck, stake)
+    completed = 0
+    reported = 0
+    # Reuse only slots whose games are over. New games get their own seeds
+    # and start at decision zero. The original order determines the report.
+    for offset in range(0, count, count if reuse else batch):
         b = min(batch, count - offset)
-        games = schedule(b, deck, stake, offset=offset)
-        seeds = list(range(start + offset, start + offset + b))
-        env = n.Batch(seeds, games, threads=threads, auto=False)
+        ids = np.arange(offset, offset + b)
+        seeds = np.arange(start + offset, start + offset + b, dtype=np.uint64)
+        env = n.Batch(seeds.tolist(), games[offset : offset + b], threads=threads, auto=False)
         obs = rows(env.observe())
         live = np.ones(b, bool)
-        step = 0
+        step = np.zeros(b, dtype=np.uint64)
+        next_game = offset + b
         while live.any():
             u = counter_uniforms(seeds, step, stream)
             if net is None:
@@ -59,9 +66,9 @@ def evaluate(
                 for i, item in descriptions.items():
                     trace(
                         dict(
-                            seed=seeds[i],
-                            game=games[i],
-                            step=step,
+                            seed=int(seeds[i]),
+                            game=games[ids[i]],
+                            step=int(step[i]),
                             **item,
                             objective=objective,
                             reward=float(
@@ -75,11 +82,12 @@ def evaluate(
                             truncated=bool(obs[i, 6]),
                         )
                     )
-            for i in np.flatnonzero(obs[:, 1]):
+            ended = np.flatnonzero(obs[:, 1])
+            for i in ended:
                 r = obs[i]
-                outcomes[offset + i] = {
-                    "seed": seeds[i],
-                    "game": list(games[i]),
+                outcomes[ids[i]] = {
+                    "seed": int(seeds[i]),
+                    "game": list(games[ids[i]]),
                     "won": bool(r[4]),
                     "ante": int(r[3]),
                     "blinds": int(r[2]),
@@ -90,8 +98,24 @@ def evaluate(
                     "truncated": bool(r[6]),
                 }
                 live[i] = False
-        if progress is not None:
-            progress(offset + b, count)
+            if not len(ended):
+                continue
+            completed += len(ended)
+            if progress is not None and (completed - reported >= batch or completed == count):
+                progress(completed, count)
+                reported = completed
+            if reuse and next_game < count:
+                selected = ended[: count - next_game]
+                stop = next_game + len(selected)
+                ids[selected] = np.arange(next_game, stop)
+                seeds[selected] = np.arange(start + next_game, start + stop, dtype=np.uint64)
+                step[selected] = 0
+                live[selected] = True
+                fresh = env.refill(
+                    selected.tolist(), seeds[selected].tolist(), games[next_game:stop]
+                )
+                obs[selected] = rows(fresh)
+                next_game = stop
     return outcomes
 
 

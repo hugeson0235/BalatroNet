@@ -10,12 +10,13 @@ import torch
 
 from . import _native as n
 from .games import schedule
-from .policy import Policy, act
+from .policy import WIDTHS, Policy, act
 from .sample import groups, rows
 
 
 @dataclass(frozen=True)
 class Settings:
+    size: str = "small"
     reward: str = "blind"
     seed: int = 1600042
     envs: int = 240
@@ -33,6 +34,8 @@ class Settings:
     threads: int = 3
 
     def __post_init__(self):
+        if self.size not in WIDTHS:
+            raise ValueError("Choose small, medium or large")
         if self.reward not in ("blind", "ante"):
             raise ValueError("Choose one reward objective, blind or ante")
         if self.envs <= 0 or self.envs % 120:
@@ -76,7 +79,7 @@ class Trainer:
         self.device = torch.device(device)
         self.rng = np.random.default_rng(cfg.seed)
         torch.manual_seed(cfg.seed)
-        self.net = Policy().to(self.device)
+        self.net = Policy(cfg.size).to(self.device)
         self.net.reward = cfg.reward
         self.lr = cfg.learning_rate
         self.optim = torch.optim.Adam(
@@ -284,7 +287,11 @@ def main(argv=None):
     )
     p.add_argument("--validation-start", type=int, default=23000000)
     for k, v in asdict(Settings()).items():
-        p.add_argument("--" + k.replace("_", "-"), type=type(v), help=f"Default {v}")
+        if k in ("size", "reward"):
+            opts = WIDTHS if k == "size" else ("blind", "ante")
+            p.add_argument("--" + k, type=str.lower, choices=opts, help=f"Default {v}")
+        else:
+            p.add_argument("--" + k.replace("_", "-"), type=type(v), help=f"Default {v}")
     a = p.parse_args(argv)
     if (
         min(a.updates, a.checkpoint_every) <= 0

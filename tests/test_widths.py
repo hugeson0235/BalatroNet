@@ -1,0 +1,65 @@
+import numpy as np
+import pytest
+import torch
+from barlatro.checkpoint import load, metadata
+from barlatro.policy import Policy
+from barlatro.train import Settings, Trainer
+
+
+@pytest.mark.parametrize("size,width", [("small", 128), ("medium", 256), ("large", 512)])
+def test_size_changes_both_layers_and_all_context_heads(size, width, tmp_path):
+    torch.set_num_threads(1)
+    net = Policy(size)
+    assert (net.trunk[0].in_features, net.trunk[0].out_features) == (840, width)
+    assert (net.trunk[3].in_features, net.trunk[3].out_features) == (width, width)
+    assert net.kind.in_features == net.query.in_features == net.critic.in_features == width
+    assert net.chips[0].in_features == width + 32
+    assert net.project.out_features == 32
+    cfg = Settings(
+        size=size, envs=120, horizon=3, minibatch=120, epochs=1, threads=1, reward="ante"
+    )
+    t = Trainer(cfg, tmp_path / "run", "cpu")
+    assert t.steps == 0 and not t.optim.state
+    assert t.net.size == size
+    t.update()
+    t.save()
+    model = load(t.out / "latest.npz")
+    clone = Trainer.resume(t.out / "resume.npz", tmp_path / "resume", "cpu")
+    assert clone.cfg == cfg and model.reward == "ante" and model.size == size
+    with np.load(t.out / "latest.npz", allow_pickle=False) as d:
+        assert metadata(d)["hidden"] == [width, width]
+    for left, right in zip(t.net.parameters(), model.parameters(), strict=True):
+        assert torch.equal(left, right)
+    t.update()
+    clone.update()
+    for left, right in zip(t.net.parameters(), clone.net.parameters(), strict=True):
+        assert torch.equal(left, right)
+
+
+def test_invalid_size_rejected():
+    with pytest.raises(ValueError):
+        Settings(size="wrong")
+    with pytest.raises(ValueError):
+        Policy("wrong")
+
+
+def test_all_sizes_start_with_matched_pairs(tmp_path):
+    from barlatro.pair import initial_state, prepare_sizes
+
+    torch.set_num_threads(1)
+    runs = prepare_sizes(tmp_path / "sizes", "cpu", 1)
+    assert list(runs) == [(s, r) for s in ("small", "medium", "large") for r in ("blind", "ante")]
+    assert len({initial_state(run)["observation"] for run in runs.values()}) == 1
+    assert len({initial_state(run)["weights"] for run in runs.values()}) == 3
+    assert len({p.data_ptr() for tr in runs.values() for p in tr.net.parameters()}) == sum(
+        len(list(t.net.parameters())) for t in runs.values()
+    )
+    for size, n in (("small", 247215), ("medium", 508079), ("large", 1128111)):
+        a, b = runs[size, "blind"], runs[size, "ante"]
+        assert initial_state(a) == initial_state(b)
+        assert sum(p.numel() for p in a.net.parameters()) == n
+        assert a.steps == b.steps == 0 and not a.optim.state and not b.optim.state
+    restored = prepare_sizes(tmp_path / "again", "cpu", 1, tmp_path / "sizes")
+    for key in runs:
+        assert restored[key].cfg == runs[key].cfg
+        assert initial_state(restored[key]) == initial_state(runs[key])

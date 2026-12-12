@@ -11,10 +11,10 @@ import numpy as np
 import torch
 
 from . import _native as n
-from .policy import Policy
+from .policy import WIDTHS, Policy
 from .sample import rows
 
-SCHEMA = "barlatro-first-clear-1"
+SCHEMA = "barlatro-widths-1"
 RULES = {
     "action_version": n.ACTION_VERSION,
     "end_on_win": False,
@@ -48,6 +48,7 @@ def save(tr):
         "schema": SCHEMA,
         "rules": RULES,
         "settings": asdict(tr.cfg),
+        "hidden": [WIDTHS[tr.cfg.size]] * 2,
         "updates": tr.updates,
         "steps": tr.steps,
     }
@@ -72,6 +73,9 @@ def metadata(data):
         raise ValueError("Incompatible model or environment")
     if info.get("settings", {}).get("reward") not in ("blind", "ante"):
         raise ValueError("Missing or invalid reward objective")
+    size = info["settings"].get("size")
+    if size not in WIDTHS or info.get("hidden") != [WIDTHS[size]] * 2:
+        raise ValueError("Missing or inconsistent model widths")
     return info
 
 
@@ -89,7 +93,7 @@ def weights(net, data):
 def load(path, device="cpu"):
     with np.load(Path(path), allow_pickle=False) as data:
         info = metadata(data)
-        net = Policy()
+        net = Policy(info["settings"]["size"])
         net.reward = info["settings"]["reward"]
         weights(net, data)
         return net.to(device).eval()

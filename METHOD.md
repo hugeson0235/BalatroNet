@@ -1,6 +1,6 @@
 # How baRLatro learns
 
-The agent learns from its own games in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). Each of two PyTorch policies plays all 15 decks at all eight stakes. There is no other player to imitate. The agent starts from random weights with an empty Adam optimizer and newly dealt games. No teacher games, opening book, hand recommendations or Joker rankings are loaded.
+The agent learns from its own games in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). Each of six PyTorch policies plays all 15 decks at all eight stakes. There is no other player to imitate. The agent starts from random weights with an empty Adam optimizer and newly dealt games. No teacher games, opening book, hand recommendations or Joker rankings are loaded.
 
 ## One update in plain language
 
@@ -26,7 +26,7 @@ For a small numerical example, suppose the critic predicted 0.60 points before a
 
 ## How the two rewards work
 
-The policies are trained separately. Each starts with the same randomly initialized weights and an empty optimizer. They see the same first games and consume the same initial stream of sampling uniforms. They can follow different trajectories as soon as the updates change their probabilities. No gradients or experience are shared.
+Each network size has two independently trained policies. Within a size they start with identical random weights and empty optimizers. Across sizes the random seed is the same but the parameter shapes and the weights differ. They see the same first games and consume the same initial stream of sampling uniforms. They can follow different trajectories as soon as the updates change their probabilities. No gradients or experience are shared.
 
 For every game we maintain a set of cleared slots. The key is the ante number immediately **before** the clear and the slot Small, Big or Boss. Jackdaw reports a clear when a hand finishes the round and the game enters round evaluation. On a clear we test for membership and then insert the key. A skipped blind never enters the set.
 
@@ -89,7 +89,9 @@ The baseline samples a legal type uniformly, then a legal target uniformly. This
 
 ## What is learned
 
-Each network has **309,359 trainable parameters**. The state encoder combines numeric observations, the legal-type mask, a blind embedding and pooled item embeddings for four inventory zones. It uses fully connected layers with 192 and 128 units, layer normalization and SiLU activations. The policy predicts the action-type scores and a 32-dimensional query per type. The target encoder combines 62 numeric features with a learned item embedding. The critic estimates the future return $V(s)$ from the same state representation.
+The two hidden layers have equal width within a model. Small uses 128 → 128 (247,215 trainable parameters), Medium uses 256 → 256 (508,079) and Large uses 512 → 512 (1,128,111). All three use the same 840 input features. The type, value and query heads read the second layer. The chip predictor takes that layer together with the selected target's 32 numbers and uses a 48-unit hidden layer. These parameter counts include every embedding and head.
+
+The state encoder combines numeric observations, the legal-type mask, a blind embedding and pooled item embeddings for four inventory zones. It uses two fully connected layers at the selected width, layer normalization and SiLU activations. The policy predicts the action-type scores and a 32-dimensional query per type. The target encoder combines 62 numeric features with a learned item embedding. The critic estimates the future return $V(s)$ from the same state representation.
 
 An auxiliary output learns to predict $\log(1+\text{chips gained})/5$ using the context and the target actually chosen. This teaches the shared representation about game outcomes, even on failed rounds. It sees one observed outcome per decision. We never simulate unchosen moves to provide labels. The prediction itself is unused when selecting an action, computing the return or deciding whether the player has won.
 
@@ -145,7 +147,7 @@ The scorer uses the exact zeros of the input features to skip multiplications by
 
 ## Evaluation and reproducibility
 
-Training counts decisions equally per pair. Evaluation assigns an equal number of game seeds to each pair. We compare the policies at the same update to keep decision counts equal. The random baseline samples a legal action type and then a legal target uniformly.
+All six agents train for the same number of decisions per deck–stake pair. Evaluation assigns an equal number of game seeds to each pair. We compare the policies at the same update to keep decision counts equal. The random baseline samples a legal action type and then a legal target uniformly.
 
 | Purpose | First seed | Games per pair |
 |---|---:|---:|
@@ -155,7 +157,7 @@ Training counts decisions equally per pair. Evaluation assigns an equal number o
 
 The sample sizes above are the targets for completed-game evaluations. Every report states how many games finished. Slow behavior such as repeated sorting is itself an outcome. We also measure how often games advance and how many first clears occur per fixed number of training decisions. A training update that ends during a long game never awards a win, a loss or a fresh set of rewards just because the update finished.
 
-The agent samples from its learned probabilities during evaluation. Each game uses a deterministic stream keyed by seed and decision number (stream 85307). Small floating-point differences between devices and versions can change trajectories. The trace verifier independently replays the selected moves in Jackdaw and rebuilds the reward record from pre-action ante numbers and slots.
+Each agent samples from its learned probabilities during evaluation. Completed evaluation slots can take new games immediately. Every new seed starts at decision zero, independent of the duration of previous games. Each game uses a deterministic stream keyed by seed and decision number (stream 85307). Small floating-point differences between devices and versions can change trajectories. The trace verifier independently replays the selected moves in Jackdaw and rebuilds the reward record from pre-action ante numbers and slots.
 
 A model stores its weights, reward objective and configuration. A training snapshot also contains Adam moments, optimizer steps, learning rate, NumPy generator state, episode counters and actions of unfinished games. The trainer replays every unfinished game and verifies digests of both observations and reward histories before continuing. The current network has no stochastic PyTorch layers. Sampling and minibatch shuffling use the saved NumPy generator.
 

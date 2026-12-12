@@ -10,6 +10,7 @@ from . import _native as n
 from .sample import dense_draw, draw, groups
 
 DEPTH = 32
+WIDTHS = {"small": 128, "medium": 256, "large": 512}
 
 
 def small(head, scale):
@@ -19,25 +20,29 @@ def small(head, scale):
 
 
 class Policy(nn.Module):
-    def __init__(self):
+    def __init__(self, size="small"):
         super().__init__()
+        if size not in WIDTHS:
+            raise ValueError("Choose small, medium or large")
+        self.size = size
+        width = WIDTHS[size]
         self.fast_cpu = n.CPU_SIMD
         self.ids = nn.Embedding(n.CENTERS + 1, 16, padding_idx=0)
         self.blind = nn.Embedding(n.BLINDS + 1, 10, padding_idx=0)
         self.trunk = nn.Sequential(
-            nn.Linear(840, 192),
-            nn.LayerNorm(192),
+            nn.Linear(840, width),
+            nn.LayerNorm(width),
             nn.SiLU(),
-            nn.Linear(192, 128),
-            nn.LayerNorm(128),
+            nn.Linear(width, width),
+            nn.LayerNorm(width),
             nn.SiLU(),
         )
-        self.kind = small(nn.Linear(128, n.KINDS), 0.006)
-        self.critic = small(nn.Linear(128, 1), 0.003)
-        self.query = small(nn.Linear(128, n.KINDS * DEPTH), 0.012)
+        self.kind = small(nn.Linear(width, n.KINDS), 0.006)
+        self.critic = small(nn.Linear(width, 1), 0.003)
+        self.query = small(nn.Linear(width, n.KINDS * DEPTH), 0.012)
         self.item = nn.Embedding(n.CENTERS + 1, DEPTH, padding_idx=0)
         self.project = nn.Linear(62, DEPTH)
-        self.chips = nn.Sequential(nn.Linear(128 + DEPTH, 48), nn.SiLU(), nn.Linear(48, 1))
+        self.chips = nn.Sequential(nn.Linear(width + DEPTH, 48), nn.SiLU(), nn.Linear(48, 1))
         for emb in (self.item, self.ids, self.blind):
             with torch.no_grad():
                 emb.weight[1:].normal_(0.0, 0.10)

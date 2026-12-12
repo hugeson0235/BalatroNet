@@ -348,6 +348,48 @@ impl Batch {
         .map_err(PyRuntimeError::new_err)?;
         Ok(self.observe(py))
     }
+    /// A finished evaluation slot can immediately begin the next fixed seed.
+    /// Return just the new rows so live games retain their exact observations.
+    fn refill<'py>(
+        &mut self,
+        py: Python<'py>,
+        indices: Vec<usize>,
+        seeds: Vec<u64>,
+        games: Vec<GameId>,
+    ) -> PyResult<Bound<'py, PyByteArray>> {
+        if self.auto
+            || self.prepared
+            || indices.is_empty()
+            || indices.len() != seeds.len()
+            || indices.len() != games.len()
+            || indices.windows(2).any(|w| w[0] >= w[1])
+            || indices
+                .iter()
+                .any(|&i| !self.lanes.get(i).is_some_and(|lane| lane.finished))
+            || !games.iter().all(games::valid)
+        {
+            return Err(PyValueError::new_err(
+                "Expected sorted completed evaluation lanes with one seed and game each",
+            ));
+        }
+        let mut rows = vec![0f32; indices.len() * ROW];
+        let replacements = seeds
+            .into_iter()
+            .zip(games)
+            .zip(rows.as_chunks_mut::<ROW>().0)
+            .map(|((seed, game), row)| Lane::new(seed, game, Episode::default(), row))
+            .collect::<Result<Vec<_>, String>>()
+            .map_err(PyRuntimeError::new_err)?;
+        for ((i, lane), row) in indices
+            .into_iter()
+            .zip(replacements)
+            .zip(rows.as_chunks::<ROW>().0)
+        {
+            self.lanes[i] = lane;
+            self.rows[i * ROW..(i + 1) * ROW].copy_from_slice(row);
+        }
+        Ok(PyByteArray::new(py, bytemuck::cast_slice(&rows)))
+    }
     fn episodes(&self) -> PyResult<Vec<Episode>> {
         if !self.auto {
             return Err(PyValueError::new_err("Only training lanes are resumable"));
