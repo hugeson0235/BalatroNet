@@ -8,6 +8,7 @@ Each release played the same 4,096 development deals in Jackdaw v1.3.0, starting
 | [B](https://github.com/hugeson0235/baRLatro/tree/73b85b05e506e61466005dff4a6653b42697d94f) | 53,477,376 | 9 | 2,122 | 51.81% | 22.57 | +30.25 (+28.62 to +31.87) |
 | [C](https://github.com/hugeson0235/baRLatro/tree/241a5d3bf3c9bc446c04e22b3325249bf3f72462) | 147,849,216 | 45 | 3,170 | 77.39% | 23.74 | +25.59 (+23.99 to +27.18) |
 | [D](https://github.com/hugeson0235/baRLatro/tree/6fcf029e23afe389e52fbeb76f2b21a0fb1f9041) | 196,083,712 | 101 | 3,474 | 84.81% | 23.91 | +7.42 (+6.06 to +8.78) |
+| [E](https://github.com/hugeson0235/baRLatro/tree/0e1583ff354f4538b8ae9ea23db62704635f6e65) | 225,443,840 | 101 | 3,609 | 88.11% | 24.31 | +3.30 (+2.18 to +4.41) |
 
 The [matched results](wins.csv) record wins as 1 and losses as 0 for each policy and its rules baseline. [Checksums](models.json) identify the released weights. Every game finished within the 2,000-decision limit.
 

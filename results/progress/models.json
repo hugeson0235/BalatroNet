@@ -34,5 +34,14 @@
     "episodes": 4096,
     "rules": 101,
     "wins": 3474
+  },
+  {
+    "release": "E",
+    "revision": "0e1583ff354f4538b8ae9ea23db62704635f6e65",
+    "policy_sha256": "9418bfba6dccd27bd607d9303bd05ebf5421bb7368a167dd08b14d10d8305a6e",
+    "decisions": 225443840,
+    "episodes": 4096,
+    "rules": 101,
+    "wins": 3609
   }
 ]
