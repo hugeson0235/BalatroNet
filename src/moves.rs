@@ -38,7 +38,7 @@ fn visible(c: &Card) -> bool {
     c.facing == Facing::Front
 }
 
-fn target(gs: &GameState, a: FactoredAction) -> Option<&Card> {
+pub(super) fn target(gs: &GameState, a: FactoredAction) -> Option<&Card> {
     let i = a.entity_target? as usize;
     let v = &gs.areas;
     match a.action_type {
@@ -307,6 +307,7 @@ pub fn encode(env: &GymEnv, state: &mut [f32], out: &mut [f32], indices: &mut [u
     if choices.is_empty() {
         choices.push(Choice::new(0, table[0]));
     }
+    crate::context::enrich(gs, state, &mut choices, &table);
     if choices.len() > OPTIONS {
         choices.sort_by(|a, b| b.x[4].total_cmp(&a.x[4]));
         choices.truncate(OPTIONS);

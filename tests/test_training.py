@@ -106,3 +106,61 @@ def test_invalid_checkpoint_is_rejected(tmp_path):
     save_policy(model, file, 100)
     with pytest.raises(ValueError, match="non-finite"):
         load_policy(file)
+
+
+def test_resume_matches_continuous_training(tmp_path):
+    original = Trainer(tmp_path / "a", small(horizon=48), "cpu")
+    original.run(2, verbose=False)
+    snapshot = tmp_path / "saved.npz"
+    snapshot.write_bytes((original.out / "resume.npz").read_bytes())
+    old_best = (original.out / "best.npz").read_bytes()
+    original.run(2, verbose=False)
+    restored = Trainer.resume(snapshot, tmp_path / "b", "cpu")
+    assert restored.update_count == 2
+    assert (restored.out / "best.npz").read_bytes() == old_best
+    restored.run(2, verbose=False)
+    assert restored.best_summary == original.best_summary
+    assert restored.step_count == original.step_count
+    assert restored.sim.episodes() == original.sim.episodes()
+    assert restored.lr == original.lr
+    np.testing.assert_array_equal(restored.frame, original.frame)
+    torch.testing.assert_close(
+        restored.model.state_dict(), original.model.state_dict(), atol=0, rtol=0
+    )
+    torch.testing.assert_close(
+        restored.optim.state_dict(), original.optim.state_dict(), atol=0, rtol=0
+    )
+
+
+def test_corrupt_snapshot_rejected(tmp_path):
+    tr = Trainer(tmp_path / "a", small(), "cpu")
+    tr.validate()
+    with np.load(tr.out / "resume.npz", allow_pickle=False) as data:
+        arrays = dict(data)
+    arrays["current"][0] ^= 1
+    bad = tmp_path / "broken.npz"
+    np.savez(bad, **arrays)
+    with pytest.raises(ValueError, match="digest"):
+        Trainer.resume(bad, tmp_path / "b", "cpu")
+
+
+def test_v1_upgrade_keeps_existing_columns_and_zeros_new_inputs(tmp_path):
+    model = Policy()
+    file = tmp_path / "original.npz"
+    save_policy(model, file, 128)
+    with np.load(file, allow_pickle=False) as data:
+        arrays = dict(data)
+    del arrays["tag.weight"]
+    arrays["state.0.weight"] = arrays["state.0.weight"][:, :782]
+    arrays["key.weight"] = arrays["key.weight"][:, :64]
+    meta = json.loads(str(arrays["_metadata"]))
+    meta.update(format=1, features=1408)
+    arrays["_metadata"] = json.dumps(meta)
+    np.savez(file, **arrays)
+    with pytest.raises(ValueError, match="Incompatible"):
+        load_policy(file)
+    new, _ = load_policy(file, upgrade=True)
+    for key, end in [("state.0.weight", 782), ("key.weight", 64)]:
+        w = new.state_dict()[key]
+        assert not w[:, end:].any()
+        np.testing.assert_array_equal(w[:, :end].numpy(), arrays[key])

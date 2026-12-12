@@ -1,25 +1,29 @@
 //! Rust batches for policy training. The environment, legality and all game
 //! transitions come from the pinned Jackdaw library.
 #![forbid(unsafe_code)]
+mod context;
 mod moves;
 mod play;
+mod rank;
 
+use jackdaw_core::card::{Card, Facing};
 use jackdaw_core::run::RunSpec;
+use jackdaw_core::state::Phase;
 use jackdaw_data::centers;
 use jackdaw_env::env::{EnvConfig, GYM_OBS_LEN, GymEnv};
 use jackdaw_env::reward::{Reward, ShapedWeights};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyByteArray;
+use pyo3::types::{PyByteArray, PyDict};
 use rayon::prelude::*;
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const META: usize = 8;
-const STATE: usize = 640;
+const STATE: usize = 672;
 const OPTIONS: usize = 24;
-const WIDTH: usize = 32;
+const WIDTH: usize = 48;
 const ROW: usize = META + STATE + OPTIONS * WIDTH;
 
 fn spec(seed: &str) -> RunSpec {
@@ -31,10 +35,13 @@ fn spec(seed: &str) -> RunSpec {
     }
 }
 
+type Episode = (u64, Vec<u16>);
+
 struct Lane {
     env: GymEnv,
     start: u64,
     episodes: u64,
+    history: Vec<u16>,
     indices: [usize; OPTIONS],
     n: usize,
 }
@@ -59,9 +66,40 @@ impl Lane {
             env,
             start: seed,
             episodes: 0,
+            history: Vec::new(),
             indices: [0; OPTIONS],
             n: 0,
         })
+    }
+
+    // Every training episode has an independent sampler seed, so restoring
+    // a lane only needs to replay its current episode, not the entire run.
+    fn reset_episode(&mut self) -> Result<(), String> {
+        let next = format!("TRAIN{}_{}", self.start, self.episodes);
+        let rng_seed = self
+            .start
+            .wrapping_add(self.episodes.wrapping_mul(0x9e3779b97f4a7c15));
+        self.env.reset(&spec(&next), Some(rng_seed))?;
+        self.history.clear();
+        Ok(())
+    }
+
+    fn restore(&mut self, (count, steps): Episode) -> Result<(), String> {
+        if count == u64::MAX || steps.len() as u64 >= self.env.config.max_steps {
+            return Err("Invalid episode counter or history length".into());
+        }
+        self.episodes = count;
+        if count > 0 {
+            self.reset_episode()?;
+        }
+        for &i in &steps {
+            let result = self.env.step(i as usize).map_err(|e| e.to_string())?;
+            if result.not_ported.is_some() || result.transition.done() {
+                return Err("Checkpoint contains a finished game".into());
+            }
+        }
+        self.history = steps;
+        Ok(())
     }
 
     fn encode(&mut self, row: &mut [f32]) {
@@ -101,8 +139,10 @@ impl Lane {
                 return Ok(());
             }
             self.episodes += 1;
-            let next = format!("TRAIN{}_{}", self.start, self.episodes);
-            self.env.reset(&spec(&next), None)?;
+            self.reset_episode()?;
+        } else if auto {
+            // The Jackdaw table has at most 500 slots.
+            self.history.push(index as u16);
         }
         self.encode(row);
         Ok(())
@@ -122,14 +162,29 @@ struct Batch {
 #[pymethods]
 impl Batch {
     #[new]
-    #[pyo3(signature=(seeds, threads=2, auto=true, max_steps=2000))]
-    fn new(seeds: Vec<u64>, threads: usize, auto: bool, max_steps: u64) -> PyResult<Self> {
+    #[pyo3(signature=(seeds, threads=2, auto=true, max_steps=2000, *, episodes=None))]
+    fn new(
+        seeds: Vec<u64>,
+        threads: usize,
+        auto: bool,
+        max_steps: u64,
+        episodes: Option<Vec<Episode>>,
+    ) -> PyResult<Self> {
         if seeds.is_empty() || seeds.len() > 8192 || !(1..=64).contains(&threads) || max_steps == 0
         {
             return Err(PyValueError::new_err(
                 "Expected 1–8192 seeds, 1–64 threads and a positive episode cap",
             ));
         }
+        if episodes
+            .as_ref()
+            .is_some_and(|x| !auto || x.len() != seeds.len())
+        {
+            return Err(PyValueError::new_err(
+                "One episode per training lane is required",
+            ));
+        }
+        let episodes = episodes.unwrap_or_else(|| vec![Episode::default(); seeds.len()]);
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
             .build()
@@ -139,9 +194,11 @@ impl Batch {
             .install(|| {
                 seeds
                     .into_par_iter()
+                    .zip(episodes)
                     .zip(rows.par_chunks_mut(ROW))
-                    .map(|(seed, row)| {
+                    .map(|((seed, episode), row)| {
                         let mut lane = Lane::new(seed, max_steps)?;
+                        lane.restore(episode)?;
                         lane.encode(row);
                         Ok(lane)
                     })
@@ -173,16 +230,99 @@ impl Batch {
             ));
         }
         let auto = self.auto;
-        self.pool
-            .install(|| {
+        py.detach(|| {
+            self.pool.install(|| {
                 self.lanes
                     .par_iter_mut()
                     .zip(self.rows.par_chunks_mut(ROW))
                     .zip(choices)
                     .try_for_each(|((lane, row), i)| lane.transition(i, row, auto))
             })
-            .map_err(PyRuntimeError::new_err)?;
+        })
+        .map_err(PyRuntimeError::new_err)?;
         Ok(self.observe(py))
+    }
+
+    fn episodes(&self) -> PyResult<Vec<Episode>> {
+        if !self.auto {
+            return Err(PyValueError::new_err("Only training lanes are resumable"));
+        }
+        Ok(self
+            .lanes
+            .iter()
+            .map(|l| (l.episodes, l.history.clone()))
+            .collect())
+    }
+
+    /// Explain one candidate before advancing the game. Hidden identities
+    /// stay hidden in the trace, just as they do in the policy input.
+    fn describe<'py>(
+        &self,
+        py: Python<'py>,
+        lane: usize,
+        choice: usize,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let l = self
+            .lanes
+            .get(lane)
+            .ok_or_else(|| PyValueError::new_err("Unknown lane"))?;
+        if l.env.ended() || choice >= l.n {
+            return Err(PyValueError::new_err(
+                "Expected an available move in a live game",
+            ));
+        }
+        let slot = l.indices[choice];
+        let a = l.env.table().get(slot).unwrap();
+        let gs = &l.env.game().gs;
+        let item = PyDict::new(py);
+        let name = |card: &Card| {
+            if card.facing == Facing::Back {
+                "?"
+            } else {
+                card.name()
+            }
+        };
+        let show = |card: &Card| {
+            if card.facing == Facing::Back {
+                return "?".to_owned();
+            }
+            if let Some(b) = card.base.filter(|_| !card.is_stone()) {
+                return format!("{}{}", b.value.letter(), b.suit.letter());
+            }
+            card.name().to_owned()
+        };
+        let blind = if gs.phase == Phase::BlindSelect {
+            gs.blind_on_deck
+                .and_then(|s| gs.round_resets.blind_choice(s))
+        } else {
+            gs.blind.as_ref().and_then(|b| b.key)
+        };
+        item.set_item("phase", gs.phase.name())?;
+        item.set_item("ante", gs.round_resets.ante)?;
+        item.set_item("blind", blind.map(|b| b.get().name))?;
+        item.set_item("dollars", gs.dollars)?;
+        item.set_item(
+            "jokers",
+            gs.areas.jokers().iter().map(name).collect::<Vec<_>>(),
+        )?;
+        item.set_item("hand", gs.areas.hand().iter().map(show).collect::<Vec<_>>())?;
+        item.set_item("slot", slot)?;
+        item.set_item("action", a.action_type.name())?;
+        item.set_item("entity", a.entity_target)?;
+        item.set_item("target", moves::target(gs, a).map(show))?;
+        item.set_item(
+            "cards",
+            a.card_target
+                .map(|s| {
+                    s.as_slice()
+                        .iter()
+                        .copied()
+                        .map(usize::from)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default(),
+        )?;
+        Ok(item)
     }
 
     fn action_indices(&self, lane: usize) -> PyResult<Vec<usize>> {
@@ -201,6 +341,8 @@ impl Batch {
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Batch>()?;
     m.add("META", META)?;
+    m.add("TAGS", jackdaw_data::TAGS.len())?;
+    m.add("BLINDS", jackdaw_data::BLINDS.len())?;
     m.add("STATE", STATE)?;
     m.add("OPTIONS", OPTIONS)?;
     m.add("WIDTH", WIDTH)?;

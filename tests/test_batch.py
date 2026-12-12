@@ -1,11 +1,14 @@
 """The native batch must preserve Jackdaw legality and episode boundaries."""
 
+import json
+
 import numpy as np
 import pytest
 import torch
 from barlatro._native import META, OPTIONS, STATE, WIDTH, Batch
-from barlatro.evaluate import evaluate, summarize
+from barlatro.evaluate import evaluate, paired_gain, summarize, win_interval
 from barlatro.policy import Policy, prior, split, unpack
+from barlatro.trace import trace
 from barlatro.train import sample
 
 
@@ -96,3 +99,54 @@ def test_fixed_seed_evaluation_and_caps():
     assert summarize(capped)["truncated"] == 1
     with pytest.raises(ValueError):
         evaluate(None, [])
+
+
+def test_in_progress_games_resume_after_multiple_resets():
+    seeds = [37, 41, 66, 90]
+    live = Batch(seeds, threads=2, max_steps=11)
+    rng = np.random.default_rng(13)
+    for _ in range(30):
+        live.step([int(rng.integers(len(live.action_indices(i)))) for i in range(len(seeds))])
+    snapshot = live.episodes()
+    assert all(count >= 2 for count, _ in snapshot)
+    same = Batch(seeds, threads=1, max_steps=11, episodes=snapshot)
+    np.testing.assert_array_equal(
+        unpack(live.observe())[:, META:], unpack(same.observe())[:, META:]
+    )
+    for _ in range(27):
+        action = [int(rng.integers(len(live.action_indices(i)))) for i in range(len(seeds))]
+        assert live.step(action) == same.step(action)
+    with pytest.raises(ValueError):
+        Batch(seeds, episodes=snapshot[:-1])
+    with pytest.raises(RuntimeError):
+        Batch([1], episodes=[(0, [9999])])
+    with pytest.raises(ValueError):
+        Batch([1], auto=False).episodes()
+
+
+def test_trace_reproduces_the_evaluation_result():
+    seed = 555
+    agent = Policy().eval()
+    history = list(trace(agent, seed))
+    stats = evaluate(agent, [seed])[0]
+    assert len(history) == stats[4]
+    assert json.loads(json.dumps(history, allow_nan=False)) == history
+    assert all(not row["done"] for row in history[:-1])
+    assert history[0]["action"] == "SelectBlind"
+    for row in history:
+        assert all(0 <= i < len(row["hand"]) for i in row["cards"])
+        assert 0 < row["confidence"] <= 1
+    end = history[-1]
+    assert end["done"] and end["blinds"] == stats[1] and end["won"] == stats[3]
+    assert not end["truncated"]
+    assert next(trace(None, seed, max_steps=1))["truncated"]
+
+
+def test_uncertainty_and_pairing():
+    assert win_interval(0, 100) == pytest.approx([0.0, 0.0369935], abs=1e-6)
+    assert win_interval(100, 100) == pytest.approx([0.9630065, 1.0], abs=1e-6)
+    assert win_interval(50, 100) == pytest.approx([0.4038315, 0.5961685], abs=1e-6)
+    diff = paired_gain(np.array([-1, 0, 1, 1]))
+    assert diff["improved"] == 2 and diff["worsened"] == 1 and diff["mean"] == 0.25
+    with pytest.raises(ValueError):
+        win_interval(2, 1)

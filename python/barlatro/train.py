@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import math
 import platform
@@ -16,13 +18,15 @@ from torch import Tensor
 from torch.nn.utils import clip_grad_norm_
 
 from ._native import ACTION_VERSION, META, Batch
+from .checkpoint import read_manifest, restore_progress, save_progress
 from .evaluate import evaluate, summarize
-from .policy import FEATURES, Policy, load_policy, save_policy, unpack
+from .policy import FEATURES, FORMAT, Policy, load_policy, save_policy, unpack
 
 
 @dataclass(frozen=True)
 class Settings:
     seed: int = 42
+    cuda_graph: bool = False
     envs: int = 256
     horizon: int = 128
     threads: int = 2
@@ -34,6 +38,8 @@ class Settings:
     learning_rate: float = 0.0005
     entropy: float = 0.015
     target_kl: float = 0.018
+    win_bonus: float = 0.0
+    score_win_weight: float = 8.0
     eval_every: int = 32
     validation: int = 256
     validation_start: int = 20_000_000
@@ -52,6 +58,12 @@ class Settings:
             < 1
         ):
             raise ValueError("Counts must be positive")
+        if self.threads > 64 or self.envs > 8192:
+            raise ValueError("At most 64 simulator threads and 8192 games are supported")
+        if not all(math.isfinite(v) for v in asdict(self).values()):
+            raise ValueError("Settings must be finite")
+        if self.win_bonus < 0 or self.score_win_weight < 0:
+            raise ValueError("Win weights must be nonnegative")
         if self.envs * self.horizon % self.minibatch:
             raise ValueError("minibatch must divide envs * horizon")
         if not (0 < self.gamma <= 1 and 0 <= self.gae_lambda <= 1 and 0 < self.clip < 1):
@@ -60,6 +72,8 @@ class Settings:
             raise ValueError("Invalid optimizer or entropy parameter")
         if self.seed < 0 or self.validation_start < 0:
             raise ValueError("Seeds must be nonnegative")
+        if self.seed >= 2**32 or self.validation_start + self.validation > 2**63:
+            raise ValueError("Seed range is too large")
 
 
 def gae(
@@ -87,7 +101,11 @@ def sample(logits: Tensor) -> tuple[Tensor, Tensor]:
 
 class Trainer:
     def __init__(
-        self, out: str | Path, cfg: Settings, device: str = "cuda", init: str | Path | None = None
+        self,
+        out: str | Path,
+        cfg: Settings,
+        device: str = "cuda",
+        init: str | Path | io.BytesIO | None = None,
     ):
         self.device = torch.device(device)
         if self.device.type == "cuda" and not torch.cuda.is_available():
@@ -95,20 +113,25 @@ class Trainer:
                 "CUDA is unavailable. Select a GPU runtime or explicitly pass --device cpu."
             )
         self.cfg = cfg
+        self.graph = None
         torch.set_num_threads(1)
         torch.manual_seed(cfg.seed)
         np.random.seed(cfg.seed)
         self.out = Path(out)
         self.out.mkdir(parents=True, exist_ok=True)
         if any(
-            (self.out / name).exists() for name in ("settings.json", "metrics.jsonl", "best.npz")
+            (self.out / name).exists()
+            for name in ("settings.json", "metrics.jsonl", "best.npz", "latest.npz", "resume.npz")
         ):
             raise FileExistsError("Choose a new output directory for each run")
         self.initial_steps = 0
+        self.initial_digest = None
         if init is None:
             self.model = Policy().to(self.device)
         else:
-            self.model, previous = load_policy(init, self.device)
+            self.model, previous = load_policy(init, self.device, upgrade=True)
+            source = init.getvalue() if isinstance(init, io.BytesIO) else Path(init).read_bytes()
+            self.initial_digest = hashlib.sha256(source).hexdigest()
             self.initial_steps = int(previous["steps"])
         self.model.train()
         self.lr = cfg.learning_rate
@@ -141,10 +164,22 @@ class Trainer:
             "numpy": np.__version__,
             "python": platform.python_version(),
             "action_version": ACTION_VERSION,
+            "policy_format": FORMAT,
+            "features": FEATURES,
             "initial_steps": self.initial_steps,
+            "initial_sha256": self.initial_digest,
             "parameters": sum(p.numel() for p in self.model.parameters()),
         }
         (self.out / "settings.json").write_text(json.dumps(self.settings, indent=2) + "\n")
+
+    @classmethod
+    def resume(cls, source: str | Path, out: str | Path, device: str = "cuda") -> Trainer:
+        """Continue a training snapshot in a new output directory."""
+        with np.load(source, allow_pickle=False) as data:
+            info, current, best = read_manifest(data)
+            trainer = cls(out, Settings(**info["settings"]), device, init=io.BytesIO(current))
+            restore_progress(trainer, data, info, current, best)
+        return trainer
 
     def record(self, event: str, **fields) -> dict:
         row = {"event": event, "step": self.step_count, "update": self.update_count, **fields}
@@ -153,17 +188,46 @@ class Trainer:
             print(line, file=f)
         return row
 
+    def _act(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        logits, value = self.model(x)
+        actions, lp = sample(logits)
+        return actions, lp, value
+
+    def _graph_actions(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        """Reuse a fixed CUDA inference graph. Adam updates the weights in place."""
+        if self.graph is None:
+            self.graph_input = torch.empty_like(x)
+            self.graph_input.copy_(x)
+            # Warm-up must not advance the rollout sampling stream on resume.
+            with torch.cuda.device(x.device), torch.random.fork_rng(devices=[x.get_device()]):
+                stream = torch.cuda.Stream(device=x.device)
+                stream.wait_stream(torch.cuda.current_stream())
+                with torch.cuda.stream(stream):
+                    for _ in range(3):
+                        self._act(self.graph_input)
+                torch.cuda.current_stream().wait_stream(stream)
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph, stream=stream):
+                    self.graph_output = self._act(self.graph_input)
+                self.graph = graph
+        else:
+            self.graph_input.copy_(x)
+        self.graph.replay()
+        return self.graph_output
+
     @torch.no_grad()
     def rollout(self):
         cfg = self.cfg
+        act = self._graph_actions if cfg.cuda_graph and self.device.type == "cuda" else self._act
         for t in range(cfg.horizon):
             self.x[t].copy_(torch.from_numpy(self.frame[:, META:]))
-            logits, self.v[t] = self.model(self.x[t])
-            actions, self.lp[t] = sample(logits)
+            actions, self.lp[t], self.v[t] = act(self.x[t])
             self.actions[t].copy_(actions)
             self.frame = unpack(self.sim.step(actions.tolist()))
             self.transitions[t] = self.frame[:, :META]
         bootstrap = self.model(torch.from_numpy(self.frame[:, META:]).to(self.device))[1]
+        if cfg.win_bonus:
+            self.transitions[:, :, 0] += cfg.win_bonus * self.transitions[:, :, 4]
         trans = torch.as_tensor(self.transitions[:, :, :2], device=self.device)
         adv = gae(trans[:, :, 0], trans[:, :, 1], self.v, bootstrap, cfg.gamma, cfg.gae_lambda)
         returns = adv + self.v
@@ -246,7 +310,7 @@ class Trainer:
         )
         self.model.train()
         metrics = summarize(games)
-        score = metrics["blinds"] + 8 * metrics["win_rate"]
+        score = metrics["blinds"] + self.cfg.score_win_weight * metrics["win_rate"]
         improved = score > self.best_score
         digest = save_policy(
             self.model,
@@ -261,11 +325,12 @@ class Trainer:
             tmp = self.out / "best.tmp"
             tmp.write_bytes((self.out / "latest.npz").read_bytes())
             tmp.replace(self.out / "best.npz")
+        save_progress(self)
         return self.record("validation", score=score, best=improved, sha256=digest, **metrics)
 
     def run(self, updates: int, seconds: float = math.inf, verbose: bool = True) -> dict:
         """Advance this trainer in bounded chunks, retaining Adam and current environments."""
-        if updates < 1 or seconds <= 0:
+        if updates < 1 or not seconds > 0:
             raise ValueError("Expected positive updates and seconds")
         start = time.monotonic()
         if not self.best_summary:
@@ -296,15 +361,38 @@ class Trainer:
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--init", type=Path, help="Warm-start a new run from an inference checkpoint")
+    weights = p.add_mutually_exclusive_group()
+    weights.add_argument(
+        "--resume",
+        type=Path,
+        help="Continue a resume.npz including the optimizer and ongoing games",
+    )
+    weights.add_argument(
+        "--init", type=Path, help="Warm-start a new run from an inference checkpoint"
+    )
     p.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     p.add_argument("--updates", type=int, default=128)
     p.add_argument("--seconds", type=float, default=math.inf)
     for name, value in asdict(Settings()).items():
-        p.add_argument("--" + name.replace("_", "-"), type=type(value), default=value)
+        p.add_argument(
+            "--" + name.replace("_", "-"),
+            **(
+                {"action": argparse.BooleanOptionalAction}
+                if isinstance(value, bool)
+                else {"type": type(value)}
+            ),
+            default=argparse.SUPPRESS,
+            help=f"Default {value}",
+        )
     a = p.parse_args()
-    cfg = Settings(**{k: getattr(a, k) for k in asdict(Settings())})
-    trainer = Trainer(a.out, cfg, a.device, a.init)
+    changes = {k: getattr(a, k) for k in asdict(Settings()) if hasattr(a, k)}
+    if a.resume:
+        if changes:
+            p.error("A full resume restores its settings. Use --init with a policy to change them.")
+        trainer = Trainer.resume(a.resume, a.out, a.device)
+    else:
+        trainer = Trainer(a.out, Settings(**changes), a.device, a.init)
+    cfg = trainer.cfg
     print(json.dumps(trainer.settings), flush=True)
     trainer.run(a.updates, a.seconds)
     if trainer.update_count % cfg.eval_every:

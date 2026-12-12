@@ -11,9 +11,10 @@ import numpy as np
 import torch
 from torch import Tensor, nn
 
-from ._native import ACTION_VERSION, CENTERS, META, OPTIONS, STATE, WIDTH
+from ._native import ACTION_VERSION, BLINDS, CENTERS, META, OPTIONS, STATE, TAGS, WIDTH
 
-FORMAT = 1
+FORMAT = 2
+OLD_FEATURES = 640 + 24 * 32
 ROW = META + STATE + OPTIONS * WIDTH
 FEATURES = ROW - META
 
@@ -29,7 +30,7 @@ def split(x: Tensor) -> tuple[Tensor, Tensor]:
 def prior(x: Tensor) -> Tensor:
     """Scores of the untrained rules policy, restricted to legal options."""
     _, moves = split(x)
-    return moves[:, :, 4].masked_fill(moves[:, :, 0] == 0, -1e9)
+    return (moves[:, :, 4] + moves[:, :, 47]).masked_fill(moves[:, :, 0] == 0, -1e9)
 
 
 class Policy(nn.Module):
@@ -45,9 +46,13 @@ class Policy(nn.Module):
         self.item = nn.Embedding(CENTERS + 1, 16, padding_idx=0)
         self.kind = nn.Embedding(23, 12)
         self.combo = nn.Embedding(17, 8, padding_idx=0)
-        self.boss = nn.Embedding(32, 8, padding_idx=0)
+        self.boss = nn.Embedding(max(32, BLINDS + 1), 8, padding_idx=0)
+        self.tag = nn.Embedding(TAGS + 1, 8, padding_idx=0)
+        # Original features, then boss, two tags, additional jokers,
+        # economic information and the 16 new move summaries.
+        context_width = 614 + 3 + 8 + 8 * 16 + 1 + 28 + 8 + 16 + 16 + 26 + 16
         self.state = nn.Sequential(
-            nn.Linear(614 + 3 + 8 + 8 * 16 + 1 + 28, hidden),
+            nn.Linear(context_width, hidden),
             nn.LayerNorm(hidden),
             nn.SiLU(),
             nn.Linear(hidden, hidden),
@@ -55,7 +60,7 @@ class Policy(nn.Module):
             nn.SiLU(),
         )
         self.query = nn.Linear(hidden, 96)
-        self.key = nn.Linear(12 + 16 + 8 + 28, 96)
+        self.key = nn.Linear(12 + 16 + 8 + WIDTH - 4, 96)
         self.score = nn.Sequential(nn.SiLU(), nn.Linear(96, 48), nn.SiLU(), nn.Linear(48, 1))
         self.value = nn.Sequential(nn.Linear(hidden, 128), nn.SiLU(), nn.Linear(128, 1))
         for layer in (self.score[-1], self.value[-1]):
@@ -87,7 +92,12 @@ class Policy(nn.Module):
                 boss,
                 inventory,
                 legal.sum(1, keepdim=True).float() / OPTIONS,
-                summary,
+                summary[:, :28],
+                self.boss(state[:, 640].long()),
+                self.tag(state[:, 641:643].long()).flatten(1),
+                self.item(state[:, 643:646].long()).sum(1),
+                state[:, 646:672].clamp(-5, 5),
+                summary[:, 28:],
             ),
             1,
         )
@@ -103,7 +113,7 @@ class Policy(nn.Module):
             2,
         )
         delta = self.score(self.key(action) + context[:, None, :]).squeeze(-1)
-        logits = moves[:, :, 4] + 6 * (delta.float() / 6).tanh()
+        logits = moves[:, :, 4] + moves[:, :, 47] + 6 * (delta.float() / 6).tanh()
         return logits.masked_fill(~legal, -1e9), self.value(h).squeeze(-1).float()
 
 
@@ -128,19 +138,38 @@ def save_policy(model: Policy, file: Path, steps: int, **metadata) -> str:
     return hashlib.sha256(buffer).hexdigest()
 
 
-def load_policy(file: str | Path, device: str | torch.device = "cpu") -> tuple[Policy, dict]:
+def load_policy(
+    file: str | Path | io.BytesIO, device: str | torch.device = "cpu", *, upgrade: bool = False
+) -> tuple[Policy, dict]:
+    """Load matching weights, with an explicit opt-in for a v1 warm start.
+
+    Older policies have no coefficients for tag embeddings or the additional
+    state and move features. Zero padding preserves the learned linear maps on
+    the original columns. The updated candidate generator can still change play.
+    """
     with np.load(file, allow_pickle=False) as arrays:
         info = json.loads(str(arrays["_metadata"]))
-        if (info["format"], info["action_version"], info["features"]) != (
-            FORMAT,
-            ACTION_VERSION,
-            FEATURES,
+        version = (info["format"], info["features"])
+        legacy = version == (1, OLD_FEATURES) and upgrade
+        if info["action_version"] != ACTION_VERSION or (
+            not legacy and version != (FORMAT, FEATURES)
         ):
             raise ValueError("Incompatible policy format, action version, or move features")
         if not 1 <= info["hidden"] <= 2048:
             raise ValueError("Invalid hidden layer size")
         model = Policy(info["hidden"])
-        weights = {k: torch.from_numpy(arrays[k]) for k in model.state_dict()}
+        weights = {}
+        for key, param in model.state_dict().items():
+            if legacy and key == "tag.weight":
+                weights[key] = param
+                continue
+            w = torch.from_numpy(arrays[key])
+            if legacy and key in ("state.0.weight", "key.weight"):
+                extra = 82 if key == "state.0.weight" else 16
+                w = nn.functional.pad(w, (0, extra))
+            if w.shape != param.shape or w.dtype != param.dtype:
+                raise ValueError(f"Invalid shape or data type for {key}")
+            weights[key] = w
         if not all(torch.isfinite(t).all() for t in weights.values()):
             raise ValueError("Checkpoint contains non-finite parameters")
         model.load_state_dict(weights, strict=True)

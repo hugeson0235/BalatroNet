@@ -2,7 +2,7 @@
 //! cards. No trial steps, hidden draw order or future random results are used.
 use crate::moves::Choice;
 use jackdaw_core::card::{Card, EditionKind, Facing, Seal};
-use jackdaw_core::hand_eval::{EvalCard, EvalFlags, HandType, get_poker_hand_info};
+use jackdaw_core::hand_eval::{EvalCard, EvalFlags, HandType};
 use jackdaw_core::state::GameState;
 use jackdaw_env::action::{ActionType as T, FactoredAction};
 
@@ -22,10 +22,14 @@ struct Face {
     keep: f32,
     discard: f32,
     hidden: bool,
+    active: bool,
+    face: bool,
+    repeats: i32,
+    held_add: f32,
 }
 
 impl Face {
-    fn new(c: &Card, smeared: bool, jokers: &[&Card]) -> Self {
+    fn new(c: &Card, gs: &GameState, smeared: bool, jokers: &[&Card]) -> Self {
         if c.facing == Facing::Back {
             return Self {
                 eval: UNKNOWN,
@@ -36,6 +40,10 @@ impl Face {
                 keep: 0.,
                 discard: 0.35,
                 hidden: true,
+                active: false,
+                face: false,
+                repeats: 0,
+                held_add: 0.,
             };
         }
         let id = c.get_id();
@@ -56,6 +64,10 @@ impl Face {
         let mut times = (c.get_chip_x_mult() as f32).max(1.);
         let mut held = (c.get_chip_h_x_mult() as f32).max(1.);
         let mut repeats = 1;
+        let mut held_repeats = 1;
+        let mut held_add = 0.;
+        let face = !c.debuff
+            && (matches!(rank, 11..=13) || jokers.iter().any(|j| j.center.key() == "j_pareidolia"));
         let mut keep = 0.;
         let mut discard = 0.;
         if !c.debuff {
@@ -66,7 +78,10 @@ impl Face {
                 _ => {}
             }
             match c.seal {
-                Some(Seal::Red) => repeats += 1,
+                Some(Seal::Red) => {
+                    repeats += 1;
+                    held_repeats += 1;
+                }
                 Some(Seal::Blue) => keep += 1.3,
                 Some(Seal::Purple) => discard += 2.,
                 _ => {}
@@ -88,9 +103,26 @@ impl Face {
                         chips += 10.;
                         add += 4.;
                     }
-                    "j_smiley" if matches!(rank, 11..=13) => add += 5.,
-                    "j_scary_face" if matches!(rank, 11..=13) => chips += 30.,
-                    "j_sock_and_buskin" if matches!(rank, 11..=13) => repeats += 1,
+                    "j_smiley" if face => add += 5.,
+                    "j_mime" => held_repeats += 1,
+                    "j_seltzer" => repeats += 1,
+                    "j_dusk" if gs.current_round.hands_left == 1. => repeats += 1,
+                    "j_shoot_the_moon" if rank == 12 => held_add += 13.,
+                    "j_mail" if rank == gs.current_round.mail_card as u8 => discard += 2.,
+                    "j_castle" if suits & gs.current_round.castle_card.flush_bit() != 0 => {
+                        discard += 0.7
+                    }
+                    "j_ancient"
+                        if gs
+                            .current_round
+                            .ancient_card
+                            .is_some_and(|s| s.flush_bit() & suits != 0) =>
+                    {
+                        times *= 1.5
+                    }
+                    "j_wee" if rank == 2 => chips += 8.,
+                    "j_scary_face" if face => chips += 30.,
+                    "j_sock_and_buskin" if face => repeats += 1,
                     "j_baron" if rank == 13 => held *= 1.5,
                     "j_hack" if matches!(rank, 2..=5) => repeats += 1,
                     "j_arrowhead" if suits & 1 != 0 => chips += 50.,
@@ -106,10 +138,14 @@ impl Face {
         }
         Self {
             eval,
-            chips: chips * repeats as f32,
-            add: add * repeats as f32,
-            times: times.powi(repeats),
-            held: held.powi(repeats),
+            chips,
+            add,
+            times,
+            repeats,
+            face,
+            active: !c.debuff,
+            held_add: held_add * held_repeats as f32,
+            held: held.powi(held_repeats),
             keep,
             discard,
             hidden: false,
@@ -124,9 +160,43 @@ struct Bonus {
     times: f32,
 }
 
+/// Resolve copy effects without consulting the identity of a face-down Joker.
+/// Following at most one pass along the row also excludes copy cycles.
+fn effects(gs: &GameState) -> Vec<&Card> {
+    let cards = gs.areas.jokers();
+    (0..cards.len())
+        .filter_map(|start| {
+            let mut i = start;
+            for _ in 0..cards.len() {
+                let c = cards.get(i)?;
+                if c.debuff
+                    || c.facing == Facing::Back
+                    || (i != start && !c.center().blueprint_compat)
+                {
+                    return None;
+                }
+                match c.center.key() {
+                    "j_brainstorm" => i = 0,
+                    "j_blueprint" => i += 1,
+                    _ => return Some(c),
+                }
+            }
+            None
+        })
+        .collect()
+}
+
+fn chip_counter(c: &Card) -> f32 {
+    c.ability
+        .extra
+        .table()
+        .and_then(|t| t.num("chips"))
+        .unwrap_or(0.) as f32
+}
+
 fn bonus(gs: &GameState, jokers: &[&Card], ht: HandType) -> Bonus {
     use HandType::*;
-    let mut b = Bonus {
+    let mut total = Bonus {
         chips: 0.,
         add: 0.,
         times: 1.,
@@ -150,6 +220,11 @@ fn bonus(gs: &GameState, jokers: &[&Card], ht: HandType) -> Bonus {
     let straight = matches!(ht, Straight | StraightFlush);
     let hs = &gs.hands[ht.index()];
     for j in jokers {
+        let mut b = Bonus {
+            chips: 0.,
+            add: 0.,
+            times: 1.,
+        };
         let a = &j.ability;
         match j.edition.map(|e| e.kind) {
             Some(EditionKind::Holo) => b.add += 10.,
@@ -187,18 +262,37 @@ fn bonus(gs: &GameState, jokers: &[&Card], ht: HandType) -> Bonus {
             "j_mystic_summit" if gs.current_round.discards_left == 0. => b.add += 15.,
             "j_acrobat" if gs.current_round.hands_left == 1. => b.times *= 3.,
             "j_misprint" => b.add += 11.,
-            "j_green_joker" | "j_trousers" | "j_fortune_teller" | "j_ride_the_bus"
-            | "j_swashbuckler" | "j_popcorn" | "j_flash" | "j_red_card" | "j_ceremonial" => {
-                b.add += a.mult as f32
+            "j_green_joker" => b.add += a.mult as f32 + 1.,
+            "j_trousers" => b.add += a.mult as f32 + if two { 2. } else { 0. },
+            "j_square" | "j_ice_cream" | "j_castle" | "j_wee" => b.chips += chip_counter(j),
+            "j_runner" => b.chips += chip_counter(j) + if straight { 15. } else { 0. },
+            "j_stone" => b.chips += 25. * a.tally.unwrap_or(0.) as f32,
+            "j_steel_joker" => b.times *= 1. + 0.2 * a.tally.unwrap_or(0.) as f32,
+            "j_drivers_license" if a.tally.unwrap_or(0.) >= 16. => b.times *= 3.,
+            "j_baseball" => {
+                b.times *= 1.5f32.powi(
+                    gs.areas
+                        .jokers()
+                        .iter()
+                        .filter(|c| c.facing == Facing::Front && c.center().rarity == Some(2))
+                        .count() as i32,
+                )
             }
+            "j_loyalty_card" if a.loyalty_remaining.unwrap_or(1.) == 0. => b.times *= 4.,
+            "j_fortune_teller" | "j_swashbuckler" | "j_popcorn" | "j_flash" | "j_red_card"
+            | "j_ceremonial" => b.add += a.mult as f32,
             "j_stencil" | "j_hologram" | "j_throwback" | "j_constellation" | "j_ramen"
             | "j_madness" | "j_vampire" | "j_lucky_cat" | "j_campfire" | "j_obelisk" => {
                 b.times *= (a.x_mult as f32).max(1.)
             }
             _ => (),
         }
+        // Model the order of +Mult and xMult effects with an affine map.
+        total.chips += b.chips;
+        total.add = (total.add + b.add) * b.times;
+        total.times *= b.times;
     }
-    b
+    total
 }
 
 #[derive(Clone, Copy)]
@@ -251,8 +345,12 @@ fn discards(
             let bit = if r == 14 { 1 << 14 | 1 << 1 } else { 1 << r };
             let straight = window & bit != 0 && seen & bit == 0;
             seen |= bit;
-            let base =
-                1.4 - r as f32 / 18. + f.discard - f.keep - 0.8 * (f.held - 1.) - f.add * 0.05;
+            let base = 1.4 - r as f32 / 18. + f.discard
+                - f.keep
+                - 0.8 * (f.held - 1.)
+                - f.add * 0.05
+                - 0.06 * f.held_add
+                - 0.4 * (f.times - 1.);
             [
                 base - if counts[r] >= 2 {
                     3. + counts[r] as f32 * 0.5
@@ -325,12 +423,7 @@ fn discards(
 }
 
 pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
-    let jokers: Vec<_> = gs
-        .areas
-        .jokers()
-        .iter()
-        .filter(|c| c.facing == Facing::Front && !c.debuff)
-        .collect();
+    let jokers = effects(gs);
     let has = |key: &str| jokers.iter().any(|c| c.center.key() == key);
     let flags = EvalFlags {
         four_fingers: has("j_four_fingers"),
@@ -341,11 +434,24 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
         .areas
         .hand()
         .iter()
-        .map(|c| Face::new(c, smeared, &jokers))
+        .map(|c| Face::new(c, gs, smeared, &jokers))
         .collect();
     let mut top: [Option<Play>; 12] = [None; 12];
     let mut bonuses = [None; 12];
-    let half = has("j_half");
+    let count = |key: &str| jokers.iter().filter(|c| c.center.key() == key).count() as i32;
+    let half = count("j_half");
+    let fist = count("j_raised_fist");
+    let square = count("j_square");
+    let chad = count("j_hanging_chad");
+    let photo = count("j_photograph");
+    let bus: f32 = jokers
+        .iter()
+        .filter(|c| c.center.key() == "j_ride_the_bus")
+        .map(|c| c.ability.mult as f32 + 1.)
+        .sum();
+    let seeing = count("j_seeing_double");
+    let flower = count("j_flower_pot");
+    let held_mult = faces.iter().map(|f| f.held_add).sum::<f32>();
     let splash = has("j_splash");
     let blackboard = has("j_blackboard");
     let blind = gs.blind.as_ref().filter(|b| !b.disabled);
@@ -366,8 +472,8 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
         for (j, &i) in ids.iter().enumerate() {
             input[j] = faces[i as usize].eval;
         }
-        let info = get_poker_hand_info(&input[..ids.len()], flags);
-        let ht = info.hand.unwrap_or(HandType::HighCard);
+        let info = crate::rank::rank(&input[..ids.len()], flags);
+        let ht = info.hand;
         let h = ht.index();
         let invalid = match boss {
             "bl_psychic" => ids.len() != 5,
@@ -381,46 +487,96 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
         let level = gs.hands[h];
         let m = if boss == "bl_flint" { 0.5 } else { 1. };
         let mut chips = (level.chips as f32 * m).round() + b.chips;
-        let mut mult = (level.mult as f32 * m).round().max(1.) + b.add;
-        let mut times = b.times * total_held;
+        let mut mult = (level.mult as f32 * m).round().max(1.);
+        let mut held = total_held;
+        let mut extra = held_mult;
+        let mut first = true;
+        let mut scored_face = false;
+        let mut suits = 0u8;
+        let mut scoring = 0;
         let mut cycle = 0.;
         let mut unknown = 0.;
         let mut keep = 0.;
         let mut red_left = red;
         for (p, &i) in ids.iter().enumerate() {
             let f = faces[i as usize];
-            times /= f.held;
+            held /= f.held;
+            extra -= f.held_add;
             red_left -= usize::from(f.eval.flush_suits & 5 == 0);
             unknown += f32::from(f.hidden);
             keep += f.keep;
-            if info.scoring.contains(p) || splash || f.eval.id.is_none() {
-                chips += f.chips;
-                mult += f.add;
-                times *= f.times;
+            if info.scoring & (1 << p) != 0 || splash || f.eval.id.is_none() {
+                if f.active {
+                    let n = f.repeats + if first { 2 * chad } else { 0 };
+                    chips += f.chips * n as f32;
+                    mult += f.add * n as f32;
+                    if f.times != 1. {
+                        mult *= f.times.powi(n);
+                    }
+                    if f.face && !scored_face && photo > 0 {
+                        mult *= 2f32.powi(n * photo);
+                    }
+                    suits |= f.eval.flush_suits;
+                    scoring += 1;
+                }
+                first = false;
+                scored_face |= f.face;
             } else {
                 cycle += 1. - f.chips / 14.;
             }
         }
-        if half && ids.len() <= 3 {
-            mult += 20.;
+        if fist > 0 {
+            let low = faces
+                .iter()
+                .enumerate()
+                .filter(|(i, f)| f.eval.id.is_some() && !ids.contains(&(*i as u8)))
+                .map(|(_, f)| f)
+                .min_by_key(|f| f.eval.id);
+            if let Some(f) = low.filter(|f| f.active) {
+                let rank = f.eval.id.unwrap();
+                extra += 2. * fist as f32 * if rank == 14 { 11. } else { rank.min(10) as f32 };
+            }
         }
+        if square > 0 && ids.len() == 4 {
+            chips += 4. * square as f32;
+        }
+        mult = (mult + extra) * held;
+        if ids.len() <= 3 {
+            mult += 20. * half as f32;
+        }
+        if !scored_face {
+            mult += bus;
+        }
+        mult = mult * b.times + b.add;
         if blackboard && red_left == 0 {
-            times *= 3.;
+            mult *= 3.;
+        }
+        if seeing > 0 && scoring >= 2 && suits & 4 != 0 && suits & 11 != 0 {
+            mult *= 2f32.powi(seeing);
+        }
+        if flower > 0 && scoring >= 4 && suits == 15 {
+            mult *= 3f32.powi(flower);
         }
         let points = if invalid {
             0.
         } else {
-            (chips * mult * times).clamp(0., 1e12)
+            (chips * mult).clamp(0., 1e12)
         };
-        let value = points.ln_1p() + 0.015 * cycle - 0.14 * keep;
+        let growth = if square > 0 && ids.len() == 4 {
+            0.16
+        } else {
+            0.
+        };
+        let reset_cost = if bus > 0. && scored_face { 0.45 } else { 0. };
+        let value = points.ln_1p() + 0.015 * cycle - 0.14 * keep + growth - reset_cost;
         if top[h].is_none_or(|p| value > p.value) {
             top[h] = Some(Play {
                 slot,
                 value,
                 points,
                 chips,
-                mult: mult * times,
-                scoring: info.scoring.len() as f32,
+                mult,
+                scoring: info.scoring.count_ones() as f32,
                 unknown,
                 kept: keep,
             });
@@ -463,5 +619,77 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
     }
     if table.last().is_some_and(|a| a.action_type == T::Discard) {
         discards(&faces, table, best, need, hands, out);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jackdaw_core::action::Action;
+    use jackdaw_core::debug::{AddKey, AddSpec};
+    use jackdaw_core::game::Game;
+    use jackdaw_env::action::Selection;
+
+    fn fixture(keys: &[&str]) -> Game {
+        let mut game = Game::new_run(&crate::spec("FEATURES")).unwrap();
+        for key in keys {
+            let add = AddSpec::new(AddKey::parse(key).unwrap());
+            game.debug_add(&add).unwrap();
+        }
+        game
+    }
+
+    #[test]
+    fn copy_effects_stop_on_hidden_or_cyclic_jokers() {
+        let mut game = fixture(&["j_blueprint", "j_stuntman"]);
+        let jokers = effects(&game.gs);
+        assert_eq!(jokers.len(), 2);
+        assert_eq!(bonus(&game.gs, &jokers, HandType::Pair).chips, 500.);
+        game.gs.areas.jokers_mut().get_mut(1).unwrap().facing = Facing::Back;
+        assert!(effects(&game.gs).is_empty());
+        let cycle = fixture(&["j_blueprint", "j_brainstorm"]);
+        assert!(effects(&cycle.gs).is_empty());
+    }
+
+    #[test]
+    fn added_multiplier_depends_on_order() {
+        let score = |keys: &[&str]| {
+            let game = fixture(keys);
+            let b = bonus(&game.gs, &effects(&game.gs), HandType::Pair);
+            2. * b.times + b.add
+        };
+        assert_eq!(score(&["j_joker", "j_cavendish"]), 18.);
+        assert_eq!(score(&["j_cavendish", "j_joker"]), 10.);
+    }
+
+    #[test]
+    fn a_face_down_card_cannot_affect_play_or_discard_estimates() {
+        let mut game = fixture(&["j_hanging_chad", "j_photograph", "j_odd_todd"]);
+        game.step(&Action::SelectBlind).unwrap();
+        let mut table = Vec::new();
+        for kind in [T::PlayHand, T::Discard] {
+            for group in [&[0usize][..], &[1], &[0, 1], &[0, 1, 2, 3, 4]] {
+                let mut action = FactoredAction::new(kind);
+                action.card_target = Selection::new(group);
+                table.push(action);
+            }
+        }
+        let features = |gs: &GameState| {
+            let mut options = Vec::new();
+            add(gs, &table, &mut options);
+            options.iter().map(|c| (c.slot, c.x)).collect::<Vec<_>>()
+        };
+        game.gs.areas.hand_mut().get_mut(0).unwrap().facing = Facing::Back;
+        let before = features(&game.gs);
+        assert!(before.len() >= 2);
+        let other = game.gs.areas.hand()[1].base;
+        let mut hand = game.gs.areas.hand_mut();
+        let c = hand.get_mut(0).unwrap();
+        c.base = other;
+        c.seal = Some(Seal::Blue);
+        c.ability.bonus = 9999.;
+        c.ability.mult = 888.;
+        c.debuff = !c.debuff;
+        assert_eq!(before, features(&game.gs));
     }
 }
