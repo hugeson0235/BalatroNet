@@ -18,6 +18,7 @@ rayon = "1.11"
 jackdaw-env = { git = "https://github.com/TylerFlar/jackdaw-balatro.git", rev = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975" }
 jackdaw-core = { git = "https://github.com/TylerFlar/jackdaw-balatro.git", rev = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975" }
 jackdaw-data = { git = "https://github.com/TylerFlar/jackdaw-balatro.git", rev = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975" }
+wide = "=1.7.1"
 
 [profile.release]
 lto = "thin"

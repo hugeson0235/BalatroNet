@@ -114,6 +114,12 @@ With $\gamma=0.99$, a blind cleared 69 decisions later has about half the weight
 
 The loss adds mean squared errors for returns and chip prediction and subtracts an entropy bonus for exploration. Entropy is computed over legal types and the target distribution of the sampled type. An epoch with mean approximate KL above twice the target ends the optimization pass. The learning rate adapts to the observed divergence. Every run records its own actual settings.
 
+### Optional CPU acceleration
+
+A build compiled with AVX2 can score complete groups of targets using a Rust implementation of the same 32-channel linear layer, item embedding, SiLU and query dot product. For a local x86-64 build on a machine with AVX2, install in a fresh environment using `RUSTFLAGS="-Ctarget-cpu=native" python -m pip install --no-cache-dir ".[dev]"`. Use the resulting binary only on compatible CPUs. On this host, `OMP_WAIT_POLICY=PASSIVE` reduces contention between the simulator and PyTorch's worker threads.
+
+The scorer uses the exact zeros of the input features to skip multiplications by zero. Every legal target still goes through the network. The CPU gradient includes both the selected target's chip prediction and every logit in the probability distribution. Portable CPU builds and CUDA use the standard PyTorch implementation. We test forward scores and gradients against PyTorch. Small differences in floating-point rounding can change sampled trajectories over many updates.
+
 ## Evaluation and reproducibility
 
 The agent samples from its learned distributions during evaluation. Always choosing the most probable move could leave it sorting indefinitely. Each game uses a separate deterministic stream keyed by seed and decision number. Model arithmetic can still differ slightly across devices and PyTorch versions. We preserve game-level outcomes and support exact replay of recorded factored moves in the upstream Jackdaw extension.
@@ -121,3 +127,17 @@ The agent samples from its learned distributions during evaluation. Always choos
 A checkpoint for inference stores the policy parameters and configuration. A training checkpoint also stores both Adam moments, optimizer steps, learning rate, the NumPy generator state, per-lane episode counters and all moves of unfinished games. On restore, the simulator replays each unfinished episode and checks a SHA-256 digest of the resulting observations. The current trainer uses no stochastic PyTorch layers. Policy sampling and minibatch shuffling both use the saved NumPy generator. The CPU test compares every parameter after one more update on both sides of a save and restore.
 
 Validation starts at seed 23,000,000. The final comparison uses disjoint seeds starting at 38,000,000. It reports wins, blinds, ante reached, game length and interruptions. A win percentage always uses whole games as the denominator. The 95% Wilson intervals summarize uncertainty from the number of games, without accounting for variation between independently trained policies.
+
+## Scaling experiment
+
+This run holds the learning settings fixed while increasing the number of decisions. Measurements use three disjoint sets of game seeds and the same action sampling stream (85307). Games are assigned cyclically to all 120 deck and stake pairs. No evaluation transitions enter the training batches.
+
+| Purpose | First seed | Games per pair | Total games per policy |
+|---|---:|---:|---:|
+| Frequent progress checks | 23,000,000 | 4 | 480 |
+| Compare saved checkpoints | 24,000,000 | 100 | 12,000 |
+| Final comparison against random play | 38,000,000 | 1,000 | 120,000 |
+
+A few extra wins can move the result considerably in 480 games. To limit that noise, the larger comparison includes the checkpoints at 64, 128, 256 and successive doublings in updates, plus the final snapshot. It also includes the best progress check by wins, the one with the highest mean blinds and the end of the best eight consecutive checks by total wins. Duplicates count once. We use mean blinds, then mean ante, to break ties in wins. The checkpoint with the most wins on the 12,000 comparison games is selected using the same tiebreakers. The final test set is reserved for the selected policy and a random legal policy. Both receive the same seeds.
+
+Evaluation records wins once per game, total blinds cleared including endless mode, highest ante reached, decisions taken and any truncations. A zero win count in a sample gives an upper bound on plausible win rates. It cannot establish that the policy is incapable of winning.

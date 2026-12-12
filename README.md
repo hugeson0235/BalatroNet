@@ -10,16 +10,16 @@ The policy starts from random weights. Each deck and stake gets two simultaneous
 
 The only reward is one point for clearing a blind. With `end_on_win=False` a run that beats the Ante 8 boss continues. A later loss preserves the win. [The method](METHOD.md) describes exactly what the agent sees, how it samples card subsets, how PPO assigns credit and how the model learns from chip outcomes.
 
-## First training checkpoint
+## Scaling the new policy
 
-This is a **CPU development checkpoint** from the new run, starting with random weights and γ = 0.99 and λ = 0.95. It has completed 64 updates or 1,966,080 decisions. Both agents below played the same 480 validation seeds, four per deck and stake.
+The [checkpoint at update 352](models/best.npz) has seen **10,813,440 decisions** on CPU from a fresh start with γ = 0.99 and λ = 0.95. The simulator continued beyond the Ante 8 boss in each winning game. Both agents played the same 480 progress-check seeds, four per deck and stake.
 
 | Agent | Cleared at least one blind | Mean blinds | Best ante | Wins |
 |---|---:|---:|---:|---:|
-| [PPO-Clip](models/best.npz) | 448 of 480 | 6.79 | 7 | 0 |
+| [PPO-Clip](models/best.npz) | 466 of 480 | 10.73 | 9 | 4 |
 | Random legal actions | 8 of 480 | 0.02 | 1 | 0 |
 
-Both agents finished all 480 games. These measurements track training progress and do not estimate the final win rate. See the [per-game results and learning log](results/development) and the [matching training snapshot](models/best-resume.npz).
+Both finished all 480 games without truncation. These seeds have been checked repeatedly during training. [The evaluation plan](METHOD.md#scaling-experiment) uses separate games for checkpoint selection and final testing. See the [per-game results and learning log](results/development) and [matching training snapshot](models/best-resume.npz).
 
 ## Install
 

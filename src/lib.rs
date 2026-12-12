@@ -3,6 +3,7 @@
 mod actions;
 mod features;
 mod games;
+mod targets;
 use features::{Features, Hand, STATE, WIDTH};
 use games::{GameId, spec};
 use jackdaw_core::card::{Card, Facing};
@@ -409,6 +410,8 @@ impl Batch {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Batch>()?;
+    m.add_class::<targets::TargetOps>()?;
+    m.add("CPU_SIMD", cfg!(target_feature = "avx2"))?;
     m.add("META", META)?;
     let names = jackdaw_env::action::ActionType::ALL.map(|action| action.name());
     m.add("ACTIONS", names.to_vec())?;
