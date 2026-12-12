@@ -179,7 +179,7 @@ impl Lane {
         row[6] = f32::from(r.truncated() || stalled);
         row[7] = f32::from(first_ante);
         row[8] = f32::from(t.run_won());
-        row[9] = libm::log1pf(t.chips_scored().min(f32::MAX as f64) as f32);
+        // Slot 9 is reserved to keep the observation and reward offsets stable.
         row[10] = self.clears.marks.len() as f32;
         row[11] = self.clears.antes as f32;
         row[12] = f32::from(t.blind_beaten());

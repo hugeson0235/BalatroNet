@@ -30,7 +30,6 @@ class Settings:
     target_kl: float = 0.012
     entropy: float = 0.002
     value_weight: float = 0.5
-    aux_weight: float = 0.25
     threads: int = 3
 
     def __post_init__(self):
@@ -161,15 +160,15 @@ class Trainer:
             "mean_blinds": float(done[:, 2].mean()) if len(done) else None,
             "mean_ante": float(done[:, 3].mean()) if len(done) else None,
             "best_ante": int(stats[:, 3].max()),
+            "max_unique_blinds": int(stats[:, 10].max()),
+            "max_unique_antes": int(stats[:, 11].max()),
             "mean_steps": float(done[:, 5].mean()) if len(done) else None,
             "targets": float(counts.mean()),
             "actions": np.bincount(kinds, minlength=n.KINDS).tolist(),
             "reward": float(reward.sum()),
             "adv_std": float(adv.std()),
         }
-        # Chip prediction is an auxiliary task on observed data. It is never used
-        # as a policy input, a reward, a logit or the return target for the critic.
-        arrays = np.stack((cat("logp"), normalized, targets, stats[:, 9] / 5), axis=1)
+        arrays = np.stack((cat("logp"), normalized, targets), axis=1)
         return (
             np.concatenate(states),
             kinds,
@@ -195,6 +194,9 @@ class Trainer:
             features = tensor(features)
             starts = np.cumsum(counts) - counts
         rows = len(counts)
+        # Name the KL column so logging changes cannot silently alter early stopping.
+        keys = ("pg", "value", "entropy", "kl", "clipped", "gradient")
+        kl_column = keys.index("kl")
         metrics = []
         for _ in range(c.epochs):
             order = self.rng.permutation(rows).reshape(-1, c.minibatch)
@@ -210,19 +212,18 @@ class Trainer:
                         "owner": tensor(owner),
                         "picks": tensor(local + choices[ix]),
                     }
-                lp, entropy, v, pred = self.net.loss_inputs(
+                lp, entropy, v = self.net.loss_inputs(
                     states.index_select(0, idx), kinds.index_select(0, idx), **inputs
                 )
-                old, adv, returns, logchips = arrays.index_select(0, idx).unbind(1)
+                old, adv, returns = arrays.index_select(0, idx).unbind(1)
                 change = lp - old
                 ratio = change.exp()
                 pg = -torch.minimum(
                     adv * ratio, adv * ratio.clamp(1.0 - c.clip, 1.0 + c.clip)
                 ).mean()
                 value = (v - returns).square().mean()
-                aux = (pred - logchips).square().mean()
                 ent = entropy.mean()
-                loss = pg + c.value_weight * value + c.aux_weight * aux - c.entropy * ent
+                loss = pg + c.value_weight * value - c.entropy * ent
                 self.optim.zero_grad(set_to_none=True)
                 loss.backward()
                 norm = torch.nn.utils.clip_grad_norm_(self.net.parameters(), 1.0)
@@ -230,15 +231,13 @@ class Trainer:
                 with torch.no_grad():
                     kl = (ratio - 1.0 - change).mean()
                     clipped = ((ratio - 1.0).abs() > c.clip).float().mean()
-                    metrics.append(torch.stack((pg, value, aux, ent, kl, clipped, norm)))
-            if torch.stack(metrics[-len(order) :])[:, 4].mean().item() > 2 * c.target_kl:
+                    metrics.append(torch.stack((pg, value, ent, kl, clipped, norm)))
+            if torch.stack(metrics[-len(order) :])[:, kl_column].mean().item() > 2 * c.target_kl:
                 break
         stats = torch.stack(metrics).mean(0).tolist()
         if not np.isfinite(stats).all():
             raise FloatingPointError("Non-finite PPO statistics")
-        result = dict(
-            zip(("pg", "value", "aux", "entropy", "kl", "clipped", "gradient"), stats, strict=True)
-        )
+        result = dict(zip(keys, stats, strict=True))
         result.update(lr=self.lr, batches=len(metrics))
         if result["kl"] > 1.5 * c.target_kl:
             self.lr = max(self.lr * 0.8, c.learning_rate / 40)

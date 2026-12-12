@@ -89,17 +89,15 @@ The baseline samples a legal type uniformly, then a legal target uniformly. This
 
 ## What is learned
 
-The two hidden layers have equal width within a model. Small uses 128 → 128 (247,215 trainable parameters), Medium uses 256 → 256 (508,079) and Large uses 512 → 512 (1,128,111). All three use the same 840 input features. The type, value and query heads read the second layer. The chip predictor takes that layer together with the selected target's 32 numbers and uses a 48-unit hidden layer. These parameter counts include every embedding and head.
+The two hidden layers have equal width within a model. Small uses 128 → 128 (239,438 trainable parameters), Medium uses 256 → 256 (494,158) and Large uses 512 → 512 (1,101,902). All three use the same 840 input features. The type, value and query heads read the second layer. These parameter counts include every embedding and head.
 
 The state encoder combines numeric observations, the legal-type mask, a blind embedding and pooled item embeddings for four inventory zones. It uses two fully connected layers at the selected width, layer normalization and SiLU activations. The policy predicts the action-type scores and a 32-dimensional query per type. The target encoder combines 62 numeric features with a learned item embedding. The critic estimates the future return $V(s)$ from the same state representation.
-
-An auxiliary output learns to predict $\log(1+\text{chips gained})/5$ using the context and the target actually chosen. This teaches the shared representation about game outcomes, even on failed rounds. It sees one observed outcome per decision. We never simulate unchosen moves to provide labels. The prediction itself is unused when selecting an action, computing the return or deciding whether the player has won.
 
 ## How PPO updates the network
 
 At each decision we store visible inputs, legal types, the complete target group for the sampled type, the chosen index, the old joint log probability, the old value estimate and the resulting reward. Only freshly sampled rollouts are used for policy updates.
 
-Let $d_t$ indicate a terminal or truncated game, $r_t$ the blind-clear reward and $\gamma$ the discount. Generalized advantage estimation uses
+Let $d_t$ indicate a terminal or truncated game, $r_t$ the first-clear reward for the chosen objective and $\gamma$ the discount. Generalized advantage estimation uses
 
 $$
 \delta_t=r_t+\gamma(1-d_t)V(s_{t+1})-V(s_t)
@@ -132,18 +130,24 @@ The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
 | Minibatch | 2,560 decisions |
 | Adam learning rate | Up to 0.0005 |
 | Target approximate KL divergence | 0.012 |
-| Value, chip prediction and entropy coefficients | 0.5, 0.25, 0.002 |
+| Value loss and entropy coefficients | 0.5, 0.002 |
 | Maximum gradient norm | 1 |
 
 With $\gamma=0.99$, a new reward earned 69 decisions later has about half the weight of an immediate clear. A reward 100 decisions later has about 37% of that weight. This factor applies to every decision, including shopping and rearrangements. Timing matters even though there is no per-move penalty. It can undervalue investments that pay off late. The choice of $\lambda$ governs the tradeoff between observed outcomes and bootstrapped estimates, a separate decision from the discount.
 
-The loss adds mean squared errors for returns and chip prediction and subtracts an entropy bonus for exploration. Entropy is computed over legal types and the target distribution of the sampled type. An epoch with mean approximate KL above twice the target ends the optimization pass. The learning rate adapts to the observed divergence. Every run records its own actual settings.
+The optimizer minimizes the following loss.
+
+$$
+L = L_{\mathrm{clip}} + 0.5\,\mathbb{E}[(V(s_t)-R_t)^2] - 0.002\,\mathbb{E}[H_t].
+$$
+
+Here $L_{\mathrm{clip}}$ is the negative clipped policy objective above, $R_t$ is the value target and $H_t$ is the entropy estimate. These are the only training terms. Entropy is computed over legal types and the target distribution of the sampled type. An epoch with mean approximate KL above twice the target ends the optimization pass. The learning rate adapts to the observed divergence. Every run records its own actual settings.
 
 ### Optional CPU acceleration
 
 A build compiled with AVX2 can score complete groups of targets using a Rust implementation of the same 32-channel linear layer, item embedding, SiLU and query dot product. For a local x86-64 build on a machine with AVX2, install in a fresh environment using `RUSTFLAGS="-Ctarget-cpu=native" python -m pip install --no-cache-dir ".[dev]"`. Use the resulting binary only on compatible CPUs. On this host, `OMP_WAIT_POLICY=PASSIVE` reduces contention between the simulator and PyTorch's worker threads.
 
-The scorer uses the exact zeros of the input features to skip multiplications by zero. Every legal target still goes through the network. The CPU gradient includes both the selected target's chip prediction and every logit in the probability distribution. Portable CPU builds and CUDA use the standard PyTorch implementation. We test forward scores and gradients against PyTorch. Small differences in floating-point rounding can change sampled trajectories over many updates.
+The scorer uses the exact zeros of the input features to skip multiplications by zero. Every legal target still goes through the network. The CPU gradient uses the joint action log probability and the entropy of the legal distributions. Portable CPU builds and CUDA use the standard PyTorch implementation. We test forward scores and gradients against PyTorch. Small differences in floating-point rounding can change sampled trajectories over many updates.
 
 ## Evaluation and reproducibility
 
@@ -160,6 +164,8 @@ The sample sizes above are the targets for completed-game evaluations. Every rep
 Each agent samples from its learned probabilities during evaluation. Completed evaluation slots can take new games immediately. Every new seed starts at decision zero, independent of the duration of previous games. Each game uses a deterministic stream keyed by seed and decision number (stream 85307). Small floating-point differences between devices and versions can change trajectories. The trace verifier independently replays the selected moves in Jackdaw and rebuilds the reward record from pre-action ante numbers and slots.
 
 A model stores its weights, reward objective and configuration. A training snapshot also contains Adam moments, optimizer steps, learning rate, NumPy generator state, episode counters and actions of unfinished games. The trainer replays every unfinished game and verifies digests of both observations and reward histories before continuing. The current network has no stochastic PyTorch layers. Sampling and minibatch shuffling use the saved NumPy generator.
+
+Every training update records the largest distinct blind count, distinct ante count and ante number reached across all game states seen in that update, including unfinished games. These maxima can occur in different games. Training averages use only games that finished. Evaluation summaries include a seed for each maximum.
 
 We report distinct blinds cleared and distinct antes completed alongside raw clears, maximum ante reached, wins, decisions and interruptions. Ante reached and antes completed differ. A game lost to the Ante 4 boss normally reached Ante 4 and completed three antes. A 95% Wilson interval describes finite-sample uncertainty in a win fraction. It does not measure variation between independently initialized training runs.
 

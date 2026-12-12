@@ -185,7 +185,6 @@ struct Saved {
     jacobian: Vec<[f32; 2]>,
 }
 struct Output {
-    picked: Vec<Row>,
     stats: Vec<[f32; 2]>,
     saved: Saved,
 }
@@ -223,7 +222,6 @@ fn normalize(scores: &[f32], pick: usize, jacobian: &mut Vec<[f32; 2]>) -> [f32;
 fn forward(groups: &[Group], f: &[Features], weights: &[V], queries: &[V]) -> Output {
     let size = groups.iter().map(|g| g.end - g.start).sum::<usize>();
     let mut out = Output {
-        picked: Vec::with_capacity(groups.len()),
         stats: Vec::with_capacity(groups.len()),
         saved: Saved {
             activations: Vec::with_capacity(size),
@@ -233,15 +231,12 @@ fn forward(groups: &[Group], f: &[Features], weights: &[V], queries: &[V]) -> Ou
     let mut scores = Vec::new();
     for (g, &q) in groups.iter().zip(queries) {
         scores.clear();
-        let first = out.saved.activations.len();
         for row in &f[g.start..g.end] {
             let (y, s) = encode(row, weights);
             let deriv = V(s.0 + y.0 * (Lane::ONE - s.0), s.1 + y.1 * (Lane::ONE - s.1));
             out.saved.activations.push((y, deriv));
             scores.push(q.dot(y));
         }
-        out.picked
-            .push(out.saved.activations[first + g.pick].0.row());
         out.stats
             .push(normalize(&scores, g.pick, &mut out.saved.jacobian));
     }
@@ -258,7 +253,6 @@ fn backward(
     queries: &[V],
     saved: &Saved,
     stats: &[[f32; 2]],
-    dy: &[V],
 ) -> Gradients {
     let mut params = vec![V::default(); QUERIES];
     let mut rows = Vec::with_capacity(groups.len());
@@ -267,13 +261,13 @@ fn backward(
         let mut dq = V::default();
         let [dl, dh] = stats[i];
         let query = queries[i];
-        for (j, row) in f[g.start..g.end].iter().enumerate() {
+        for row in &f[g.start..g.end] {
             let [a, b] = saved.jacobian[n];
             let ds = dl * a + dh * b;
             let (y, deriv) = saved.activations[n];
             n += 1;
             dq.madd(y, ds);
-            let mut grad = if j == g.pick { dy[i] } else { V::default() };
+            let mut grad = V::default();
             grad.madd(query, ds);
             let dz = grad.mul(deriv);
             active(row, |k, x| params[k].madd(dz, x));
@@ -303,7 +297,7 @@ pub struct TargetOps {
     pool: rayon::ThreadPool,
 }
 
-type ResultParts<'py> = (Bound<'py, PyByteArray>, Bound<'py, PyByteArray>, Cache);
+type ResultParts<'py> = (Bound<'py, PyByteArray>, Cache);
 #[pymethods]
 impl TargetOps {
     #[new]
@@ -366,16 +360,13 @@ impl TargetOps {
                 .map(|(g, q)| forward(g, f, &weights, q))
                 .collect::<Vec<_>>()
         });
-        let mut picked = Vec::with_capacity(size);
         let mut stats = Vec::with_capacity(size);
         let mut blocks = Vec::with_capacity(outputs.len());
         for out in outputs {
-            picked.extend(out.picked);
             stats.extend(out.stats);
             blocks.push(out.saved);
         }
         Ok((
-            PyByteArray::new(py, bytemuck::cast_slice(&picked)),
             PyByteArray::new(py, bytemuck::cast_slice(&stats)),
             Cache {
                 data: table.data.clone_ref(py),
@@ -389,12 +380,10 @@ impl TargetOps {
         &self,
         py: Python<'py>,
         cache: &Cache,
-        dy: &[u8],
         d_stats: &[u8],
     ) -> PyResult<Bound<'py, PyByteArray>> {
         let size = cache.groups.len();
         let f = cache.data.as_chunks::<WIDTH>().0;
-        let dy = read_rows(dy, size)?;
         if d_stats.len() != size * 8 {
             return Err(PyValueError::new_err("Invalid group gradient"));
         }
@@ -416,8 +405,7 @@ impl TargetOps {
                         f,
                         &cache.queries[range.clone()],
                         s,
-                        &stats[range.clone()],
-                        &dy[range],
+                        &stats[range],
                     )
                 })
                 .collect::<Vec<_>>()

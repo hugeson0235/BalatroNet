@@ -14,7 +14,7 @@ from . import _native as n
 from .policy import WIDTHS, Policy
 from .sample import rows
 
-SCHEMA = "barlatro-widths-1"
+SCHEMA = "barlatro-ppo-1"
 RULES = {
     "action_version": n.ACTION_VERSION,
     "end_on_win": False,

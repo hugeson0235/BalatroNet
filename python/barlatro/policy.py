@@ -42,7 +42,6 @@ class Policy(nn.Module):
         self.query = small(nn.Linear(width, n.KINDS * DEPTH), 0.012)
         self.item = nn.Embedding(n.CENTERS + 1, DEPTH, padding_idx=0)
         self.project = nn.Linear(62, DEPTH)
-        self.chips = nn.Sequential(nn.Linear(width + DEPTH, 48), nn.SiLU(), nn.Linear(48, 1))
         for emb in (self.item, self.ids, self.blind):
             with torch.no_grad():
                 emb.weight[1:].normal_(0.0, 0.10)
@@ -75,16 +74,16 @@ class Policy(nn.Module):
         return query.gather(1, kinds[:, None, None].expand(-1, 1, DEPTH)).squeeze(1)
 
     def scores(self, context, kinds, features, owner):
-        """All encodings and scores for a batch, using PyTorch on any device."""
+        """Target scores for a batch, using PyTorch on any device."""
         chosen = self._queries(context, kinds)
         ids = features[:, 62].long() + 256 * features[:, 63].long()
         hidden = self.project(features[:, :62].float() * (1.0 / 64.0))
         encoded = nn.functional.silu(hidden + self.item(ids))
         logits = (chosen.index_select(0, owner) * encoded).sum(1).float()
-        return encoded, logits
+        return logits
 
     def loss_inputs(self, obs, kinds, features=None, owner=None, picks=None, *, packed=None):
-        """Joint log probability, entropy estimate, value and learned chip prediction."""
+        """Joint log probability, entropy estimate and state value for PPO."""
         h, logits, v = self.encode(obs)
         types = logits.log_softmax(1)
         kind_logp = types.gather(1, kinds[:, None]).squeeze(1)
@@ -92,12 +91,11 @@ class Policy(nn.Module):
         if packed is not None:
             from .cpu import train_targets
 
-            x, target_logp, target_entropy = train_targets(
+            target_logp, target_entropy = train_targets(
                 self._queries(h, kinds), self.project, self.item, *packed
             )
         else:
-            encoded, scores = self.scores(h, kinds, features, owner)
-            x = encoded.index_select(0, picks)
+            scores = self.scores(h, kinds, features, owner)
             # A stable segmented log-softmax, with one segment per sampled type.
             zeros = torch.zeros_like(v)
             high = zeros.scatter_reduce(0, owner, scores.detach(), "amax", include_self=False)
@@ -107,9 +105,7 @@ class Policy(nn.Module):
             log_z = total.log()
             target_logp = z.index_select(0, picks) - log_z
             target_entropy = log_z - zeros.scatter_add(0, owner, z * e) / total
-        chip_input = torch.cat((h, x), 1)
-        prediction = self.chips(chip_input).squeeze(1).float()
-        return kind_logp + target_logp, kind_entropy + target_entropy, v, prediction
+        return kind_logp + target_logp, kind_entropy + target_entropy, v
 
 
 @dataclass
@@ -139,7 +135,7 @@ def act(net, env, frame, uniforms):
             net._queries(h, kinds_tensor), net.project, net.item, features, counts
         )
     else:
-        _, scores = net.scores(
+        scores = net.scores(
             h,
             kinds_tensor,
             torch.as_tensor(features, device=device),

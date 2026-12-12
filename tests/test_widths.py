@@ -13,7 +13,10 @@ def test_size_changes_both_layers_and_all_context_heads(size, width, tmp_path):
     assert (net.trunk[0].in_features, net.trunk[0].out_features) == (840, width)
     assert (net.trunk[3].in_features, net.trunk[3].out_features) == (width, width)
     assert net.kind.in_features == net.query.in_features == net.critic.in_features == width
-    assert net.chips[0].in_features == width + 32
+    assert not hasattr(net, "chips")
+    assert (
+        sum(p.numel() for p in net.parameters()) == {128: 239438, 256: 494158, 512: 1101902}[width]
+    )
     assert net.project.out_features == 32
     cfg = Settings(
         size=size, envs=120, horizon=3, minibatch=120, epochs=1, threads=1, reward="ante"
@@ -54,7 +57,7 @@ def test_all_sizes_start_with_matched_pairs(tmp_path):
     assert len({p.data_ptr() for tr in runs.values() for p in tr.net.parameters()}) == sum(
         len(list(t.net.parameters())) for t in runs.values()
     )
-    for size, n in (("small", 247215), ("medium", 508079), ("large", 1128111)):
+    for size, n in (("small", 239438), ("medium", 494158), ("large", 1101902)):
         a, b = runs[size, "blind"], runs[size, "ante"]
         assert initial_state(a) == initial_state(b)
         assert sum(p.numel() for p in a.net.parameters()) == n

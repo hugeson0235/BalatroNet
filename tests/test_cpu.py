@@ -29,7 +29,7 @@ def test_grouped_cpu_probabilities_and_gradients(seed):
     ix = np.r_[rng.permutation(len(counts)), [0, 1, 2, 10, 4]]
     table = n.TargetTable(f.tobytes(), counts.tolist(), local_picks.tolist())
     q = torch.randn(len(ix), 32, requires_grad=True)
-    selected, logp, ent = train_targets(q, weights.project, weights.item, table, ix)
+    logp, ent = train_targets(q, weights.project, weights.item, table, ix)
     base, row = groups(counts[ix])
     source = np.arange(len(row)) + (starts[ix] - base)[row]
     x = torch.from_numpy(f[source])
@@ -42,9 +42,8 @@ def test_grouped_cpu_probabilities_and_gradients(seed):
     split = [s.log_softmax(0) for s in gold.split(counts[ix].tolist())]
     lp = torch.cat(split)[picked]
     entropy = torch.stack([-(s.exp() * s).sum() for s in split])
-    z = target[picked]
-    ref = (z, lp, entropy)
-    out = (selected, logp, ent)
+    ref = (lp, entropy)
+    out = (logp, ent)
     for a, b in zip(out, ref, strict=True):
         torch.testing.assert_close(a, b, atol=2e-5, rtol=2e-5)
     with torch.no_grad():

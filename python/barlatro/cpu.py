@@ -28,24 +28,23 @@ class _Scorer(torch.autograd.Function):
     @staticmethod
     def forward(ctx, params, table, ix):
         ctx.pool = _pool(torch.get_num_threads())
-        selected, stats, ctx.tape = ctx.pool.train(_bytes(params), table, ix.tolist())
-        return _tensor(selected).reshape(-1, 32), _tensor(stats).reshape(-1, 2)
+        stats, ctx.tape = ctx.pool.train(_bytes(params), table, ix.tolist())
+        return _tensor(stats).reshape(-1, 2)
 
     @staticmethod
-    def backward(ctx, dy, stats):
-        gradient = ctx.pool.backward(ctx.tape, _bytes(dy), _bytes(stats))
+    def backward(ctx, stats):
+        gradient = ctx.pool.backward(ctx.tape, _bytes(stats))
         return _tensor(gradient).reshape(-1, 32), None, None
 
 
 def train_targets(query, project, embedding, table, ix):
     params = _pack(project, embedding, query)
-    selected, scores = _Scorer.apply(params, table, ix)
-    logp, entropy = scores.unbind(1)
-    return selected, logp, entropy
+    scores = _Scorer.apply(params, table, ix)
+    return scores.unbind(1)
 
 
 def target_scores(query, project, embedding, features, counts):
-    """Inference only. No derivatives or auxiliary predictions are needed."""
+    """Inference only. Return one score for every legal target."""
     params = _pack(project, embedding, query)
     out = _pool(torch.get_num_threads()).score(_bytes(params), features.tobytes(), list(counts))
     return _tensor(out)
