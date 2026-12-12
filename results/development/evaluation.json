@@ -1,0 +1,65 @@
+{
+  "first_seed": 21000000,
+  "deck": "Red Deck",
+  "stake": "White Stake",
+  "max_steps": 2000,
+  "device": "cpu",
+  "agents": {
+    "rules": {
+      "episodes": 4096,
+      "blinds": 9.09423828125,
+      "blinds_sem": 0.06527695661128445,
+      "ante": 3.538330078125,
+      "wins": 9,
+      "win_rate": 0.002197265625,
+      "win_rate_95": [
+        0.0011564392881765655,
+        0.0041709517926914125
+      ],
+      "length": 70.071533203125,
+      "truncated": 0
+    },
+    "ppo": {
+      "episodes": 4096,
+      "blinds": 22.574951171875,
+      "blinds_sem": 0.08090077618189975,
+      "ante": 7.806396484375,
+      "wins": 2122,
+      "win_rate": 0.51806640625,
+      "win_rate_95": [
+        0.5027544199649229,
+        0.5333445369061002
+      ],
+      "length": 184.142578125,
+      "truncated": 0
+    }
+  },
+  "policy": {
+    "action_version": 3,
+    "features": 1824,
+    "format": 2,
+    "hardware": "Tesla T4",
+    "hidden": 256,
+    "seed": 100042,
+    "steps": 53477376
+  },
+  "policy_sha256": "a167ea0d695710084c05193b874a52abf2e0d5cf3de522c889b3651fac793624",
+  "paired_blind_gain": {
+    "mean": 13.480712890625,
+    "interval_95": [
+      13.289445770530008,
+      13.671980010719992
+    ],
+    "improved": 3955,
+    "worsened": 70
+  },
+  "paired_win_rate_gain": {
+    "mean": 0.515869140625,
+    "interval_95": [
+      0.5005325894909408,
+      0.5312056917590592
+    ],
+    "improved": 2115,
+    "worsened": 2
+  }
+}

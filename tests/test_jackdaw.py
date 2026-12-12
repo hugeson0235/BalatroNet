@@ -1,17 +1,24 @@
 """Replay choices against the upstream Python extension when available."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
 from barlatro._native import ACTION_VERSION, META, Batch
-from barlatro.policy import prior, unpack
+from barlatro.policy import load_policy, prior, unpack
 
 core = pytest.importorskip("jackdaw._core", reason="Optional upstream replay check")
 
 
-def test_replay_in_jackdaw():
+@pytest.mark.parametrize("trained", [False, True], ids=["rules", "trained"])
+@torch.inference_mode()
+def test_replay_in_jackdaw(trained):
     assert core.ACTION_VERSION == ACTION_VERSION
     torch.set_num_threads(1)
+    if trained:
+        path = Path(__file__).resolve().parents[1] / "models" / "best.npz"
+        agent = load_policy(path)[0]
     seeds = list(range(7200, 7232))
     batch = Batch(seeds, auto=False)
     frame = unpack(batch.observe())
@@ -21,7 +28,9 @@ def test_replay_in_jackdaw():
         data[lane], _ = game.reset("b_red", 1, str(seed), None, seed)
         games[lane] = game
     for _ in range(2000):
-        choices = prior(torch.from_numpy(frame[:, META:])).argmax(1).tolist()
+        obs = torch.from_numpy(frame[:, META:])
+        logits = agent(obs)[0] if trained else prior(obs)
+        choices = logits.argmax(1).tolist()
         next_events = {}
         for lane, game in games.items():
             np.testing.assert_array_equal(
