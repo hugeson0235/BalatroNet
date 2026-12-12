@@ -1,5 +1,6 @@
 """End-to-end CPU regression tests for the GPU training path."""
 
+import copy
 import hashlib
 import json
 import sys
@@ -485,3 +486,33 @@ def test_symmetric_sampler_logs_both_choices_and_handles_repetitions(tmp_path):
         logits, _ = trainer.model(trainer.x.flatten(0, 1))
         expected = logits.log_softmax(1).gather(1, act)
         torch.testing.assert_close(trainer.lp.flatten(0, 1), expected, rtol=1e-4, atol=1e-5)
+
+
+def test_shuffled_actor_uses_current_parameters_and_matches_forward():
+    torch.manual_seed(7)
+    online = Policy(32)
+    with torch.no_grad():
+        online.score[-1].weight.uniform_(-0.3, 0.3)
+        online.value[-1].weight.uniform_(-0.1, 0.1)
+    normal = copy.deepcopy(online)
+    sim = Batch(list(range(470, 502)), threads=1)
+    frames = [unpack(sim.observe())[:, META:]]
+    for _ in range(6):
+        frames.append(unpack(sim.step([0] * 32))[:, META:])
+    x = torch.from_numpy(np.concatenate(frames))
+    packed = online.prepare(x)
+    for _ in range(2):
+        # Force a new embedding table between minibatches. A stale graph or
+        # caching the output of a learned layer must fail this comparison.
+        with torch.no_grad():
+            online.kind.weight.add_(0.5)
+            normal.kind.weight.add_(0.5)
+        idx = torch.randint(len(x), size=(73,))
+        target = normal(x[idx], dual=True)
+        got = online.prepared(packed, idx)
+        torch.testing.assert_close(got, target, rtol=0, atol=0)
+        for model, (logits, values) in zip([normal, online], [target, got], strict=True):
+            model.zero_grad(set_to_none=True)
+            (logits.softmax(1).square().sum() + values.square().mean()).backward()
+        for left, right in zip(online.parameters(), normal.parameters(), strict=True):
+            torch.testing.assert_close(left.grad, right.grad, rtol=0, atol=0)

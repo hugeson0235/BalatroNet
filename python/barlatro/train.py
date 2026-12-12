@@ -346,6 +346,7 @@ class Trainer:
     def optimize(self, advantages, returns):
         cfg = self.cfg
         x = self.x.flatten(0, 1)
+        data = self.model.prepare(x)
         actions = self.actions.view(len(x), -1)
         logp = self.lp.view_as(actions)
         weights = advantages.view_as(actions)
@@ -353,7 +354,7 @@ class Trainer:
         for _ in range(cfg.epochs):
             epoch = []
             for ix in torch.randperm(len(x), device=self.device).split(cfg.minibatch):
-                logits, estimates = self.model(x[ix], dual=True)
+                logits, estimates = self.model.prepared(data, ix)
                 all_logp = logits.log_softmax(-1)
                 new = all_logp.gather(1, actions[ix])
                 diff = new - logp[ix]

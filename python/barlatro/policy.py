@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import torch
@@ -30,12 +31,35 @@ def split(x: Tensor) -> tuple[Tensor, Tensor]:
     return x[:, :STATE], x[:, STATE:].reshape(-1, OPTIONS, WIDTH)
 
 
+def _fixed_features(moves: Tensor) -> Tensor:
+    """Continuous inputs, with presence indicators in the two ID columns."""
+    return torch.cat(
+        (
+            moves[..., 4:63].clamp(-8, 8),
+            (moves[..., 63:64] > 0).float(),
+            moves[..., 64:79].clamp(-8, 8),
+            (moves[..., 79:] > 0).float(),
+        ),
+        -1,
+    )
+
+
+def _base(moves: Tensor) -> Tensor:
+    return moves[..., 4] + moves[..., 47] + moves[..., 62] + moves[..., 78]
+
+
+class RolloutInputs(NamedTuple):
+    state: Tensor
+    moves: Tensor
+    legal: Tensor
+    summary: Tensor
+    base: Tensor
+
+
 def prior(x: Tensor) -> Tensor:
     """Scores of the untrained rules policy, restricted to legal options."""
     _, moves = split(x)
-    return (moves[:, :, 4] + moves[:, :, 47] + moves[:, :, 62] + moves[:, :, 78]).masked_fill(
-        moves[:, :, 0] == 0, -1e9
-    )
+    return _base(moves).masked_fill(moves[:, :, 0] == 0, -1e9)
 
 
 class Policy(nn.Module):
@@ -96,25 +120,13 @@ class Policy(nn.Module):
         )
         return self.score(self.key(action) + context).squeeze(-1)
 
-    def _encode(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-        state, moves = split(x)
-        legal = moves[:, :, 0] > 0
+    def _context(self, state: Tensor, legal: Tensor, summary: Tensor) -> Tensor:
         ids = self.item(state[:, 614:636].long())
         # Preserve joker order. Other inventory groups are pooled separately.
         inventory = torch.cat(
             (ids[:, :5].flatten(1), ids[:, 5:7].sum(1), ids[:, 7:17].sum(1), ids[:, 17:].sum(1)), 1
         )
         boss = self.boss(state[:, 636].long())
-        continuous = torch.cat(
-            (
-                moves[:, :, 4:63].clamp(-8, 8),
-                (moves[:, :, 63:64] > 0).float(),
-                moves[:, :, 64:79].clamp(-8, 8),
-                (moves[:, :, 79:] > 0).float(),
-            ),
-            2,
-        )
-        summary = continuous.amax(1)
         features = torch.cat(
             (
                 (state[:, :614] * self.scale).clamp(-5, 5),
@@ -136,34 +148,56 @@ class Policy(nn.Module):
             ),
             1,
         )
-        return self.state(features), moves, continuous, legal
+        return self.state(features)
+
+    @staticmethod
+    def prepare(x: Tensor) -> RolloutInputs:
+        """Reuse only policy-independent inputs over the PPO epochs.
+
+        Clipping and presence indicators are monotone, so we can reduce the
+        raw moves first. Keep the large move table as a view of the rollout.
+        """
+        state, moves = split(x)
+        return RolloutInputs(
+            state, moves, moves[..., 0] > 0, _fixed_features(moves.amax(1)), _base(moves)
+        )
+
+    def _packed(
+        self, h: Tensor, moves: Tensor, legal: Tensor, base: Tensor, indices: Tensor | None
+    ) -> Tensor:
+        row, col = torch.where(legal)
+        chosen = moves[row if indices is None else indices[row], col]
+        values = self.score_moves(chosen, _fixed_features(chosen), self.query(h)[row])
+        delta = values.new_zeros(legal.shape).index_put((row, col), values)
+        return (base + 6 * (delta.float() / 6).tanh()).masked_fill(~legal, -1e9)
+
+    def prepared(self, data: RolloutInputs, indices: Tensor) -> tuple[Tensor, Tensor]:
+        """Gather the legal moves directly, skipping padded slots when shuffling."""
+        legal = data.legal[indices]
+        h = self._context(data.state[indices], legal, data.summary[indices])
+        logits = self._packed(h, data.moves, legal, data.base[indices], indices)
+        return logits, self.value(h).float()
 
     def win_probability(self, x: Tensor) -> Tensor:
         """Evaluate afterstates during training, without computing action scores."""
-        h, _, _, _ = self._encode(x)
+        state, moves = split(x)
+        h = self._context(state, moves[..., 0] > 0, _fixed_features(moves.amax(1)))
         return self.value(h).float()[:, 1].sigmoid()
 
     def forward(self, x: Tensor, *, dual: bool = False) -> tuple[Tensor, Tensor]:
         """Return action logits and reward value, optionally including a win logit."""
-        h, moves, continuous, legal = self._encode(x)
-        context = self.query(h)
+        data = self.prepare(x)
+        h = self._context(data.state, data.legal, data.summary)
         if torch.is_grad_enabled() or (x.device.type == "cpu" and x.size(0) >= 32):
-            # Skip padded slots during PPO updates and large CPU evaluations.
-            # GPU rollouts use no_grad and fixed shapes for CUDA graph replay.
-            row, col = torch.where(legal)
-            values = self.score_moves(moves[row, col], continuous[row, col], context[row])
-            delta = values.new_zeros(legal.shape).index_put((row, col), values)
+            logits = self._packed(h, data.moves, data.legal, data.base, None)
         else:
-            delta = self.score_moves(moves, continuous, context[:, None, :])
-        logits = (
-            moves[:, :, 4]
-            + moves[:, :, 47]
-            + moves[:, :, 62]
-            + moves[:, :, 78]
-            + 6 * (delta.float() / 6).tanh()
-        )
+            # GPU rollouts have fixed shapes to allow CUDA graph replay.
+            delta = self.score_moves(
+                data.moves, _fixed_features(data.moves), self.query(h)[:, None, :]
+            )
+            logits = (data.base + 6 * (delta.float() / 6).tanh()).masked_fill(~data.legal, -1e9)
         values = self.value(h).float()
-        return logits.masked_fill(~legal, -1e9), values if dual else values[:, 0]
+        return logits, values if dual else values[:, 0]
 
 
 def save_policy(model: Policy, file: Path, steps: int, **metadata) -> str:
