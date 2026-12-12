@@ -7,59 +7,421 @@
   "agents": {
     "rules": {
       "episodes": 4096,
-      "blinds": 9.09423828125,
-      "blinds_sem": 0.06527695661128445,
-      "ante": 3.538330078125,
-      "wins": 9,
-      "win_rate": 0.002197265625,
+      "blinds": 10.612548828125,
+      "blinds_sem": 0.06970546920527572,
+      "ante": 4.03515625,
+      "wins": 45,
+      "win_rate": 0.010986328125,
       "win_rate_95": [
-        0.0011564392881765655,
-        0.0041709517926914125
+        0.008221047888752987,
+        0.01466799788612615
       ],
-      "length": 70.071533203125,
+      "length": 96.471923828125,
       "truncated": 0
     },
     "ppo": {
       "episodes": 4096,
-      "blinds": 22.574951171875,
-      "blinds_sem": 0.08090077618189975,
-      "ante": 7.806396484375,
-      "wins": 2122,
-      "win_rate": 0.51806640625,
+      "blinds": 23.737548828125,
+      "blinds_sem": 0.07724854252649686,
+      "ante": 8.33984375,
+      "wins": 3170,
+      "win_rate": 0.77392578125,
       "win_rate_95": [
-        0.5027544199649229,
-        0.5333445369061002
+        0.7608627215572359,
+        0.7864755164061119
       ],
-      "length": 184.142578125,
+      "length": 205.051025390625,
       "truncated": 0
     }
   },
   "policy": {
     "action_version": 3,
-    "features": 1824,
-    "format": 2,
+    "features": 2240,
+    "format": 3,
     "hardware": "Tesla T4",
     "hidden": 256,
-    "seed": 100042,
-    "steps": 53477376
+    "seed": 200042,
+    "steps": 147849216
   },
-  "policy_sha256": "a167ea0d695710084c05193b874a52abf2e0d5cf3de522c889b3651fac793624",
+  "policy_sha256": "eab3e3f15b57bb4b6fbad49ff2425adf657e837d060a48eadce01b6019af299f",
+  "breakdown": {
+    "rules": {
+      "actions": {
+        "PlayHand": 117365,
+        "Discard": 38050,
+        "SelectBlind": 47520,
+        "SkipBlind": 2,
+        "CashOut": 43424,
+        "Reroll": 11811,
+        "NextRound": 43424,
+        "SkipPack": 4217,
+        "BuyCard": 16796,
+        "SellJoker": 90,
+        "SellConsumable": 3,
+        "UseConsumable": 2850,
+        "RedeemVoucher": 535,
+        "OpenBooster": 27982,
+        "PickPackCard": 25336,
+        "SwapJokersLeft": 0,
+        "SwapJokersRight": 4934,
+        "SwapHandLeft": 0,
+        "SwapHandRight": 0,
+        "SortHandRank": 0,
+        "SortHandSuit": 0,
+        "RerollBoss": 102,
+        "BuyAndUse": 10708
+      },
+      "blinds": {
+        "Big Blind": {
+          "encounters": 16045,
+          "losses": 1055,
+          "loss_rate": 0.06575257089435961
+        },
+        "Small Blind": {
+          "encounters": 16483,
+          "losses": 436,
+          "loss_rate": 0.02645149548019171
+        },
+        "The House": {
+          "encounters": 601,
+          "losses": 235,
+          "loss_rate": 0.3910149750415973
+        },
+        "The Wall": {
+          "encounters": 527,
+          "losses": 209,
+          "loss_rate": 0.396584440227704
+        },
+        "The Mouth": {
+          "encounters": 589,
+          "losses": 193,
+          "loss_rate": 0.32767402376910015
+        },
+        "The Fish": {
+          "encounters": 568,
+          "losses": 158,
+          "loss_rate": 0.27816901408450706
+        },
+        "The Mark": {
+          "encounters": 597,
+          "losses": 157,
+          "loss_rate": 0.2629815745393635
+        },
+        "The Needle": {
+          "encounters": 603,
+          "losses": 153,
+          "loss_rate": 0.2537313432835821
+        },
+        "The Flint": {
+          "encounters": 563,
+          "losses": 132,
+          "loss_rate": 0.2344582593250444
+        },
+        "The Water": {
+          "encounters": 587,
+          "losses": 130,
+          "loss_rate": 0.22146507666098808
+        },
+        "The Pillar": {
+          "encounters": 1003,
+          "losses": 117,
+          "loss_rate": 0.11665004985044865
+        },
+        "The Wheel": {
+          "encounters": 579,
+          "losses": 111,
+          "loss_rate": 0.19170984455958548
+        },
+        "The Club": {
+          "encounters": 1000,
+          "losses": 97,
+          "loss_rate": 0.097
+        },
+        "The Eye": {
+          "encounters": 375,
+          "losses": 96,
+          "loss_rate": 0.256
+        },
+        "The Goad": {
+          "encounters": 1034,
+          "losses": 95,
+          "loss_rate": 0.09187620889748549
+        },
+        "The Window": {
+          "encounters": 997,
+          "losses": 93,
+          "loss_rate": 0.09327983951855567
+        },
+        "The Manacle": {
+          "encounters": 993,
+          "losses": 91,
+          "loss_rate": 0.09164149043303121
+        },
+        "The Arm": {
+          "encounters": 587,
+          "losses": 86,
+          "loss_rate": 0.1465076660988075
+        },
+        "The Head": {
+          "encounters": 955,
+          "losses": 78,
+          "loss_rate": 0.08167539267015707
+        },
+        "The Psychic": {
+          "encounters": 1008,
+          "losses": 72,
+          "loss_rate": 0.07142857142857142
+        },
+        "The Plant": {
+          "encounters": 219,
+          "losses": 63,
+          "loss_rate": 0.2876712328767123
+        },
+        "The Hook": {
+          "encounters": 1013,
+          "losses": 55,
+          "loss_rate": 0.054294175715695954
+        },
+        "The Tooth": {
+          "encounters": 396,
+          "losses": 55,
+          "loss_rate": 0.1388888888888889
+        },
+        "The Serpent": {
+          "encounters": 80,
+          "losses": 32,
+          "loss_rate": 0.4
+        },
+        "Violet Vessel": {
+          "encounters": 15,
+          "losses": 15,
+          "loss_rate": 1.0
+        },
+        "Crimson Heart": {
+          "encounters": 20,
+          "losses": 12,
+          "loss_rate": 0.6
+        },
+        "Verdant Leaf": {
+          "encounters": 16,
+          "losses": 9,
+          "loss_rate": 0.5625
+        },
+        "The Ox": {
+          "encounters": 29,
+          "losses": 8,
+          "loss_rate": 0.27586206896551724
+        },
+        "Amber Acorn": {
+          "encounters": 25,
+          "losses": 5,
+          "loss_rate": 0.2
+        },
+        "Cerulean Bell": {
+          "encounters": 13,
+          "losses": 3,
+          "loss_rate": 0.23076923076923078
+        }
+      },
+      "other_losses": 0
+    },
+    "ppo": {
+      "actions": {
+        "PlayHand": 213134,
+        "Discard": 52807,
+        "SelectBlind": 98155,
+        "SkipBlind": 40,
+        "CashOut": 94059,
+        "Reroll": 53896,
+        "NextRound": 94059,
+        "SkipPack": 4429,
+        "BuyCard": 31834,
+        "SellJoker": 25322,
+        "SellConsumable": 3356,
+        "UseConsumable": 6726,
+        "RedeemVoucher": 12687,
+        "OpenBooster": 56603,
+        "PickPackCard": 55306,
+        "SwapJokersLeft": 0,
+        "SwapJokersRight": 16668,
+        "SwapHandLeft": 0,
+        "SwapHandRight": 0,
+        "SortHandRank": 0,
+        "SortHandSuit": 0,
+        "RerollBoss": 690,
+        "BuyAndUse": 20118
+      },
+      "blinds": {
+        "Violet Vessel": {
+          "encounters": 446,
+          "losses": 148,
+          "loss_rate": 0.33183856502242154
+        },
+        "Big Blind": {
+          "encounters": 32742,
+          "losses": 138,
+          "loss_rate": 0.004214770020157596
+        },
+        "The Needle": {
+          "encounters": 1125,
+          "losses": 76,
+          "loss_rate": 0.06755555555555555
+        },
+        "Crimson Heart": {
+          "encounters": 822,
+          "losses": 68,
+          "loss_rate": 0.0827250608272506
+        },
+        "The Wall": {
+          "encounters": 1098,
+          "losses": 56,
+          "loss_rate": 0.051001821493624776
+        },
+        "The Eye": {
+          "encounters": 980,
+          "losses": 54,
+          "loss_rate": 0.05510204081632653
+        },
+        "Verdant Leaf": {
+          "encounters": 839,
+          "losses": 50,
+          "loss_rate": 0.05959475566150179
+        },
+        "Amber Acorn": {
+          "encounters": 759,
+          "losses": 46,
+          "loss_rate": 0.06060606060606061
+        },
+        "Small Blind": {
+          "encounters": 32788,
+          "losses": 44,
+          "loss_rate": 0.0013419543735512993
+        },
+        "The Water": {
+          "encounters": 1228,
+          "losses": 29,
+          "loss_rate": 0.023615635179153095
+        },
+        "The Flint": {
+          "encounters": 1234,
+          "losses": 24,
+          "loss_rate": 0.019448946515397084
+        },
+        "The Fish": {
+          "encounters": 1228,
+          "losses": 20,
+          "loss_rate": 0.016286644951140065
+        },
+        "The Arm": {
+          "encounters": 1209,
+          "losses": 16,
+          "loss_rate": 0.013234077750206782
+        },
+        "The Mark": {
+          "encounters": 1267,
+          "losses": 16,
+          "loss_rate": 0.012628255722178374
+        },
+        "The Manacle": {
+          "encounters": 1589,
+          "losses": 14,
+          "loss_rate": 0.00881057268722467
+        },
+        "The Pillar": {
+          "encounters": 1582,
+          "losses": 14,
+          "loss_rate": 0.008849557522123894
+        },
+        "The House": {
+          "encounters": 1285,
+          "losses": 13,
+          "loss_rate": 0.010116731517509728
+        },
+        "The Mouth": {
+          "encounters": 1260,
+          "losses": 12,
+          "loss_rate": 0.009523809523809525
+        },
+        "The Club": {
+          "encounters": 1605,
+          "losses": 11,
+          "loss_rate": 0.006853582554517134
+        },
+        "The Wheel": {
+          "encounters": 1228,
+          "losses": 11,
+          "loss_rate": 0.008957654723127036
+        },
+        "The Window": {
+          "encounters": 1586,
+          "losses": 11,
+          "loss_rate": 0.0069356872635561164
+        },
+        "The Psychic": {
+          "encounters": 1568,
+          "losses": 10,
+          "loss_rate": 0.006377551020408163
+        },
+        "The Hook": {
+          "encounters": 1601,
+          "losses": 8,
+          "loss_rate": 0.004996876951905059
+        },
+        "The Plant": {
+          "encounters": 881,
+          "losses": 8,
+          "loss_rate": 0.009080590238365494
+        },
+        "Cerulean Bell": {
+          "encounters": 814,
+          "losses": 6,
+          "loss_rate": 0.007371007371007371
+        },
+        "The Head": {
+          "encounters": 1582,
+          "losses": 6,
+          "loss_rate": 0.0037926675094816687
+        },
+        "The Serpent": {
+          "encounters": 679,
+          "losses": 6,
+          "loss_rate": 0.008836524300441826
+        },
+        "The Goad": {
+          "encounters": 1589,
+          "losses": 5,
+          "loss_rate": 0.0031466331025802393
+        },
+        "The Tooth": {
+          "encounters": 1082,
+          "losses": 5,
+          "loss_rate": 0.0046210720887245845
+        },
+        "The Ox": {
+          "encounters": 459,
+          "losses": 1,
+          "loss_rate": 0.002178649237472767
+        }
+      },
+      "other_losses": 0
+    }
+  },
   "paired_blind_gain": {
-    "mean": 13.480712890625,
+    "mean": 13.125,
     "interval_95": [
-      13.289445770530008,
-      13.671980010719992
+      12.935023583053773,
+      13.314976416946227
     ],
-    "improved": 3955,
-    "worsened": 70
+    "improved": 3901,
+    "worsened": 113
   },
   "paired_win_rate_gain": {
-    "mean": 0.515869140625,
+    "mean": 0.762939453125,
     "interval_95": [
-      0.5005325894909408,
-      0.5312056917590592
+      0.7498260507988554,
+      0.7760528554511446
     ],
-    "improved": 2115,
-    "worsened": 2
+    "improved": 3130,
+    "worsened": 5
   }
 }
