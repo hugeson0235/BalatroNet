@@ -1,0 +1,7 @@
+model,objective,seed,deck,stake,games,decisions,blinds,wins,unique_blinds,unique_antes,win_step,post_win_actions,skips,trace
+small,blind,24003001,Blue Deck,Red Stake,1,295,25,1,25,8,244,51,0,small-blind.jsonl
+small,ante,24001856,Painted Deck,White Stake,1,331,8,1,8,8,186,145,18,small-ante.jsonl
+medium,blind,24001080,Red Deck,White Stake,1,373,26,1,26,8,263,110,0,medium-blind.jsonl
+medium,ante,24000553,Plasma Deck,Red Stake,1,127,6,0,6,6,,0,14,medium-ante.jsonl
+large,blind,24000080,Magic Deck,White Stake,1,312,24,1,24,8,284,28,0,large-blind.jsonl
+large,ante,24010328,Abandoned Deck,White Stake,1,257,8,1,8,8,182,75,18,large-ante.jsonl

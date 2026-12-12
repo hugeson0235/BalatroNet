@@ -1,0 +1,2894 @@
+{
+  "direction": "blind minus ante",
+  "overall": {
+    "games": 12000,
+    "blind_wins": 12,
+    "ante_wins": 0,
+    "both": 0,
+    "blind_only": 12,
+    "ante_only": 0,
+    "neither": 11988,
+    "win_difference": 0.001,
+    "win_difference_95": [
+      0.00011087725362348425,
+      0.0018882857824129382
+    ],
+    "discordance_p": 0.0004882812500000003,
+    "unique_blinds_difference": 8.13325,
+    "unique_antes_difference": 1.7255833333333332,
+    "ante_difference": 1.7255833333333332,
+    "steps_difference": 41.94708333333333,
+    "truncated_pairs": 0
+  },
+  "steps_per_policy": 3932160,
+  "first_seed": 24000000,
+  "batch": 240,
+  "stream": 85307,
+  "threads": 1,
+  "decks": {
+    "Red Deck": {
+      "games": 800,
+      "blind_wins": 3,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 3,
+      "ante_only": 0,
+      "neither": 797,
+      "win_difference": 0.00375,
+      "win_difference_95": [
+        -0.005130087315368306,
+        0.012583282311130092
+      ],
+      "discordance_p": 0.25000000000000006,
+      "unique_blinds_difference": 8.12625,
+      "unique_antes_difference": 1.81625,
+      "ante_difference": 1.81625,
+      "steps_difference": 50.645,
+      "truncated_pairs": 0
+    },
+    "Blue Deck": {
+      "games": 800,
+      "blind_wins": 2,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 2,
+      "ante_only": 0,
+      "neither": 798,
+      "win_difference": 0.0025,
+      "win_difference_95": [
+        -0.005656097071881843,
+        0.010624893735723034
+      ],
+      "discordance_p": 0.5,
+      "unique_blinds_difference": 9.4825,
+      "unique_antes_difference": 2.10625,
+      "ante_difference": 2.10625,
+      "steps_difference": 51.055,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck": {
+      "games": 800,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 799,
+      "win_difference": 0.00125,
+      "win_difference_95": [
+        -0.0060589170698603905,
+        0.008543315401780986
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 9.1425,
+      "unique_antes_difference": 2.275,
+      "ante_difference": 2.275,
+      "steps_difference": 61.01625,
+      "truncated_pairs": 0
+    },
+    "Green Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.865,
+      "unique_antes_difference": 2.12625,
+      "ante_difference": 2.12625,
+      "steps_difference": 57.42125,
+      "truncated_pairs": 0
+    },
+    "Black Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.38125,
+      "unique_antes_difference": 1.21875,
+      "ante_difference": 1.21875,
+      "steps_difference": 32.77625,
+      "truncated_pairs": 0
+    },
+    "Magic Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.055,
+      "unique_antes_difference": 1.875,
+      "ante_difference": 1.875,
+      "steps_difference": 39.32375,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.665,
+      "unique_antes_difference": 1.70375,
+      "ante_difference": 1.70375,
+      "steps_difference": 39.665,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.03125,
+      "unique_antes_difference": 1.86125,
+      "ante_difference": 1.86125,
+      "steps_difference": 50.5875,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.41625,
+      "unique_antes_difference": 1.7275,
+      "ante_difference": 1.7275,
+      "steps_difference": 39.79125,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck": {
+      "games": 800,
+      "blind_wins": 3,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 3,
+      "ante_only": 0,
+      "neither": 797,
+      "win_difference": 0.00375,
+      "win_difference_95": [
+        -0.005130087315368306,
+        0.012583282311130092
+      ],
+      "discordance_p": 0.25000000000000006,
+      "unique_blinds_difference": 8.8925,
+      "unique_antes_difference": 1.53375,
+      "ante_difference": 1.53375,
+      "steps_difference": 29.6575,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.50125,
+      "unique_antes_difference": 1.72125,
+      "ante_difference": 1.72125,
+      "steps_difference": 53.18125,
+      "truncated_pairs": 0
+    },
+    "Painted Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.5425,
+      "unique_antes_difference": 1.54375,
+      "ante_difference": 1.54375,
+      "steps_difference": 35.46125,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck": {
+      "games": 800,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 800,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.006240667231762019,
+        0.006240667231762019
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.2225,
+      "unique_antes_difference": 1.5625,
+      "ante_difference": 1.5625,
+      "steps_difference": 27.30375,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck": {
+      "games": 800,
+      "blind_wins": 2,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 2,
+      "ante_only": 0,
+      "neither": 798,
+      "win_difference": 0.0025,
+      "win_difference_95": [
+        -0.005656097071881843,
+        0.010624893735723034
+      ],
+      "discordance_p": 0.5,
+      "unique_blinds_difference": 8.42,
+      "unique_antes_difference": 1.19875,
+      "ante_difference": 1.19875,
+      "steps_difference": 23.85625,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck": {
+      "games": 800,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 799,
+      "win_difference": 0.00125,
+      "win_difference_95": [
+        -0.0060589170698603905,
+        0.008543315401780986
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.255,
+      "unique_antes_difference": 1.61375,
+      "ante_difference": 1.61375,
+      "steps_difference": 37.465,
+      "truncated_pairs": 0
+    }
+  },
+  "stakes": {
+    "White Stake": {
+      "games": 1500,
+      "blind_wins": 5,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 5,
+      "ante_only": 0,
+      "neither": 1495,
+      "win_difference": 0.0033333333333333335,
+      "win_difference_95": [
+        -0.0020668465625250146,
+        0.008711259380007304
+      ],
+      "discordance_p": 0.0625,
+      "unique_blinds_difference": 10.915333333333333,
+      "unique_antes_difference": 2.477333333333333,
+      "ante_difference": 2.477333333333333,
+      "steps_difference": 71.20266666666667,
+      "truncated_pairs": 0
+    },
+    "Red Stake": {
+      "games": 1500,
+      "blind_wins": 5,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 5,
+      "ante_only": 0,
+      "neither": 1495,
+      "win_difference": 0.0033333333333333335,
+      "win_difference_95": [
+        -0.0020668465625250146,
+        0.008711259380007304
+      ],
+      "discordance_p": 0.0625,
+      "unique_blinds_difference": 9.973333333333333,
+      "unique_antes_difference": 2.1946666666666665,
+      "ante_difference": 2.1946666666666665,
+      "steps_difference": 59.53933333333333,
+      "truncated_pairs": 0
+    },
+    "Green Stake": {
+      "games": 1500,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 1500,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.00333807737765673,
+        0.00333807737765673
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.578,
+      "unique_antes_difference": 1.8206666666666667,
+      "ante_difference": 1.8206666666666667,
+      "steps_difference": 41.062,
+      "truncated_pairs": 0
+    },
+    "Black Stake": {
+      "games": 1500,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 1500,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.00333807737765673,
+        0.00333807737765673
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.930666666666666,
+      "unique_antes_difference": 1.6213333333333333,
+      "ante_difference": 1.6213333333333333,
+      "steps_difference": 40.102,
+      "truncated_pairs": 0
+    },
+    "Blue Stake": {
+      "games": 1500,
+      "blind_wins": 2,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 2,
+      "ante_only": 0,
+      "neither": 1498,
+      "win_difference": 0.0013333333333333333,
+      "win_difference_95": [
+        -0.0030263594715336717,
+        0.005684124598526588
+      ],
+      "discordance_p": 0.5,
+      "unique_blinds_difference": 7.599333333333333,
+      "unique_antes_difference": 1.6306666666666667,
+      "ante_difference": 1.6306666666666667,
+      "steps_difference": 36.013333333333335,
+      "truncated_pairs": 0
+    },
+    "Purple Stake": {
+      "games": 1500,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 1500,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.00333807737765673,
+        0.00333807737765673
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.102666666666667,
+      "unique_antes_difference": 1.4713333333333334,
+      "ante_difference": 1.4713333333333334,
+      "steps_difference": 34.904,
+      "truncated_pairs": 0
+    },
+    "Orange Stake": {
+      "games": 1500,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 1500,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.00333807737765673,
+        0.00333807737765673
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.692666666666667,
+      "unique_antes_difference": 1.3686666666666667,
+      "ante_difference": 1.3686666666666667,
+      "steps_difference": 29.656,
+      "truncated_pairs": 0
+    },
+    "Gold Stake": {
+      "games": 1500,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 1500,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.00333807737765673,
+        0.00333807737765673
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.274,
+      "unique_antes_difference": 1.22,
+      "ante_difference": 1.22,
+      "steps_difference": 23.097333333333335,
+      "truncated_pairs": 0
+    }
+  },
+  "pairs": {
+    "Red Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 2,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 2,
+      "ante_only": 0,
+      "neither": 98,
+      "win_difference": 0.02,
+      "win_difference_95": [
+        -0.04314713468619919,
+        0.08123370856202985
+      ],
+      "discordance_p": 0.5,
+      "unique_blinds_difference": 12.18,
+      "unique_antes_difference": 2.97,
+      "ante_difference": 2.97,
+      "steps_difference": 101.92,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 11.88,
+      "unique_antes_difference": 2.69,
+      "ante_difference": 2.69,
+      "steps_difference": 72.55,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.09,
+      "unique_antes_difference": 2.51,
+      "ante_difference": 2.51,
+      "steps_difference": 61.27,
+      "truncated_pairs": 0
+    },
+    "Green Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.35,
+      "unique_antes_difference": 1.91,
+      "ante_difference": 1.91,
+      "steps_difference": 50.0,
+      "truncated_pairs": 0
+    },
+    "Black Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 4.65,
+      "unique_antes_difference": 1.09,
+      "ante_difference": 1.09,
+      "steps_difference": 29.34,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.03,
+      "unique_antes_difference": 1.68,
+      "ante_difference": 1.68,
+      "steps_difference": 34.33,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.81,
+      "unique_antes_difference": 1.21,
+      "ante_difference": 1.21,
+      "steps_difference": 25.21,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.43,
+      "unique_antes_difference": 1.45,
+      "ante_difference": 1.45,
+      "steps_difference": 35.37,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 11.76,
+      "unique_antes_difference": 2.54,
+      "ante_difference": 2.54,
+      "steps_difference": 66.97,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.65,
+      "unique_antes_difference": 2.01,
+      "ante_difference": 2.01,
+      "steps_difference": 48.5,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.14,
+      "unique_antes_difference": 1.9,
+      "ante_difference": 1.9,
+      "steps_difference": 62.57,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.59,
+      "unique_antes_difference": 1.56,
+      "ante_difference": 1.56,
+      "steps_difference": 35.08,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.05,
+      "unique_antes_difference": 1.6,
+      "ante_difference": 1.6,
+      "steps_difference": 33.11,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.6,
+      "unique_antes_difference": 1.05,
+      "ante_difference": 1.05,
+      "steps_difference": 27.55,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.68,
+      "unique_antes_difference": 1.22,
+      "ante_difference": 1.22,
+      "steps_difference": 17.26,
+      "truncated_pairs": 0
+    },
+    "Red Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.45,
+      "unique_antes_difference": 1.28,
+      "ante_difference": 1.28,
+      "steps_difference": 27.75,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 12.97,
+      "unique_antes_difference": 2.97,
+      "ante_difference": 2.97,
+      "steps_difference": 82.94,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 11.01,
+      "unique_antes_difference": 2.77,
+      "ante_difference": 2.77,
+      "steps_difference": 75.69,
+      "truncated_pairs": 0
+    },
+    "Green Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 9.85,
+      "unique_antes_difference": 2.28,
+      "ante_difference": 2.28,
+      "steps_difference": 55.01,
+      "truncated_pairs": 0
+    },
+    "Black Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.08,
+      "unique_antes_difference": 1.42,
+      "ante_difference": 1.42,
+      "steps_difference": 38.65,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.04,
+      "unique_antes_difference": 1.59,
+      "ante_difference": 1.59,
+      "steps_difference": 27.25,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.11,
+      "unique_antes_difference": 1.64,
+      "ante_difference": 1.64,
+      "steps_difference": 40.76,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.03,
+      "unique_antes_difference": 1.3,
+      "ante_difference": 1.3,
+      "steps_difference": 33.71,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.51,
+      "unique_antes_difference": 1.23,
+      "ante_difference": 1.23,
+      "steps_difference": 18.29,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 11.49,
+      "unique_antes_difference": 2.24,
+      "ante_difference": 2.24,
+      "steps_difference": 48.29,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.23,
+      "unique_antes_difference": 1.81,
+      "ante_difference": 1.81,
+      "steps_difference": 51.32,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.71,
+      "unique_antes_difference": 1.57,
+      "ante_difference": 1.57,
+      "steps_difference": 34.27,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.56,
+      "unique_antes_difference": 1.37,
+      "ante_difference": 1.37,
+      "steps_difference": 23.2,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.9,
+      "unique_antes_difference": 1.12,
+      "ante_difference": 1.12,
+      "steps_difference": 15.77,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.21,
+      "unique_antes_difference": 1.37,
+      "ante_difference": 1.37,
+      "steps_difference": 28.82,
+      "truncated_pairs": 0
+    },
+    "Red Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.49,
+      "unique_antes_difference": 1.38,
+      "ante_difference": 1.38,
+      "steps_difference": 26.26,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.87,
+      "unique_antes_difference": 1.38,
+      "ante_difference": 1.38,
+      "steps_difference": 23.63,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 11.72,
+      "unique_antes_difference": 3.0,
+      "ante_difference": 3.0,
+      "steps_difference": 89.51,
+      "truncated_pairs": 0
+    },
+    "Green Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.57,
+      "unique_antes_difference": 2.56,
+      "ante_difference": 2.56,
+      "steps_difference": 75.17,
+      "truncated_pairs": 0
+    },
+    "Black Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 4.98,
+      "unique_antes_difference": 1.08,
+      "ante_difference": 1.08,
+      "steps_difference": 27.88,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.2,
+      "unique_antes_difference": 1.79,
+      "ante_difference": 1.79,
+      "steps_difference": 43.84,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.96,
+      "unique_antes_difference": 1.61,
+      "ante_difference": 1.61,
+      "steps_difference": 32.08,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.04,
+      "unique_antes_difference": 1.62,
+      "ante_difference": 1.62,
+      "steps_difference": 41.78,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.77,
+      "unique_antes_difference": 1.4,
+      "ante_difference": 1.4,
+      "steps_difference": 33.07,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.98,
+      "unique_antes_difference": 0.99,
+      "ante_difference": 0.99,
+      "steps_difference": 4.75,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.6,
+      "unique_antes_difference": 2.64,
+      "ante_difference": 2.64,
+      "steps_difference": 93.85,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.68,
+      "unique_antes_difference": 2.13,
+      "ante_difference": 2.13,
+      "steps_difference": 56.36,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.61,
+      "unique_antes_difference": 1.61,
+      "ante_difference": 1.61,
+      "steps_difference": 20.01,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.12,
+      "unique_antes_difference": 1.09,
+      "ante_difference": 1.09,
+      "steps_difference": 25.87,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.69,
+      "unique_antes_difference": 1.45,
+      "ante_difference": 1.45,
+      "steps_difference": 30.75,
+      "truncated_pairs": 0
+    },
+    "Red Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.59,
+      "unique_antes_difference": 1.45,
+      "ante_difference": 1.45,
+      "steps_difference": 36.22,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.9,
+      "unique_antes_difference": 1.8,
+      "ante_difference": 1.8,
+      "steps_difference": 40.28,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.14,
+      "unique_antes_difference": 1.69,
+      "ante_difference": 1.69,
+      "steps_difference": 41.97,
+      "truncated_pairs": 0
+    },
+    "Green Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 12.37,
+      "unique_antes_difference": 3.09,
+      "ante_difference": 3.09,
+      "steps_difference": 102.43,
+      "truncated_pairs": 0
+    },
+    "Black Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.67,
+      "unique_antes_difference": 1.81,
+      "ante_difference": 1.81,
+      "steps_difference": 56.58,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.72,
+      "unique_antes_difference": 1.99,
+      "ante_difference": 1.99,
+      "steps_difference": 32.41,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.45,
+      "unique_antes_difference": 1.51,
+      "ante_difference": 1.51,
+      "steps_difference": 35.57,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.88,
+      "unique_antes_difference": 1.92,
+      "ante_difference": 1.92,
+      "steps_difference": 51.94,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.4,
+      "unique_antes_difference": 1.37,
+      "ante_difference": 1.37,
+      "steps_difference": 29.95,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.61,
+      "unique_antes_difference": 1.18,
+      "ante_difference": 1.18,
+      "steps_difference": 24.93,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.83,
+      "unique_antes_difference": 1.22,
+      "ante_difference": 1.22,
+      "steps_difference": 35.08,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.68,
+      "unique_antes_difference": 2.03,
+      "ante_difference": 2.03,
+      "steps_difference": 55.59,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.38,
+      "unique_antes_difference": 1.8,
+      "ante_difference": 1.8,
+      "steps_difference": 32.19,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.87,
+      "unique_antes_difference": 1.33,
+      "ante_difference": 1.33,
+      "steps_difference": 18.17,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.33,
+      "unique_antes_difference": 1.57,
+      "ante_difference": 1.57,
+      "steps_difference": 33.98,
+      "truncated_pairs": 0
+    },
+    "Red Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.98,
+      "unique_antes_difference": 1.49,
+      "ante_difference": 1.49,
+      "steps_difference": 40.22,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.35,
+      "unique_antes_difference": 1.88,
+      "ante_difference": 1.88,
+      "steps_difference": 48.7,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.17,
+      "unique_antes_difference": 2.08,
+      "ante_difference": 2.08,
+      "steps_difference": 58.09,
+      "truncated_pairs": 0
+    },
+    "Green Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.08,
+      "unique_antes_difference": 1.7,
+      "ante_difference": 1.7,
+      "steps_difference": 45.94,
+      "truncated_pairs": 0
+    },
+    "Black Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.89,
+      "unique_antes_difference": 2.03,
+      "ante_difference": 2.03,
+      "steps_difference": 61.86,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 9.4,
+      "unique_antes_difference": 2.26,
+      "ante_difference": 2.26,
+      "steps_difference": 61.34,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.17,
+      "unique_antes_difference": 1.79,
+      "ante_difference": 1.79,
+      "steps_difference": 40.93,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.69,
+      "unique_antes_difference": 1.73,
+      "ante_difference": 1.73,
+      "steps_difference": 44.27,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.43,
+      "unique_antes_difference": 1.73,
+      "ante_difference": 1.73,
+      "steps_difference": 34.08,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.71,
+      "unique_antes_difference": 1.21,
+      "ante_difference": 1.21,
+      "steps_difference": 20.03,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.86,
+      "unique_antes_difference": 1.19,
+      "ante_difference": 1.19,
+      "steps_difference": 32.83,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.77,
+      "unique_antes_difference": 1.1,
+      "ante_difference": 1.1,
+      "steps_difference": 24.6,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 9.78,
+      "unique_antes_difference": 2.22,
+      "ante_difference": 2.22,
+      "steps_difference": 49.6,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.34,
+      "unique_antes_difference": 1.6,
+      "ante_difference": 1.6,
+      "steps_difference": 40.34,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.74,
+      "unique_antes_difference": 1.73,
+      "ante_difference": 1.73,
+      "steps_difference": 42.76,
+      "truncated_pairs": 0
+    },
+    "Red Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.97,
+      "unique_antes_difference": 1.68,
+      "ante_difference": 1.68,
+      "steps_difference": 47.68,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.79,
+      "unique_antes_difference": 2.06,
+      "ante_difference": 2.06,
+      "steps_difference": 44.33,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.34,
+      "unique_antes_difference": 2.08,
+      "ante_difference": 2.08,
+      "steps_difference": 57.84,
+      "truncated_pairs": 0
+    },
+    "Green Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.43,
+      "unique_antes_difference": 1.52,
+      "ante_difference": 1.52,
+      "steps_difference": 33.46,
+      "truncated_pairs": 0
+    },
+    "Black Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 3.53,
+      "unique_antes_difference": 0.7,
+      "ante_difference": 0.7,
+      "steps_difference": 16.47,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 11.28,
+      "unique_antes_difference": 2.88,
+      "ante_difference": 2.88,
+      "steps_difference": 73.79,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.2,
+      "unique_antes_difference": 2.33,
+      "ante_difference": 2.33,
+      "steps_difference": 55.13,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.82,
+      "unique_antes_difference": 2.04,
+      "ante_difference": 2.04,
+      "steps_difference": 55.22,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.99,
+      "unique_antes_difference": 1.64,
+      "ante_difference": 1.64,
+      "steps_difference": 38.07,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 2,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 2,
+      "ante_only": 0,
+      "neither": 98,
+      "win_difference": 0.02,
+      "win_difference_95": [
+        -0.04314713468619919,
+        0.08123370856202985
+      ],
+      "discordance_p": 0.5,
+      "unique_blinds_difference": 9.27,
+      "unique_antes_difference": 1.69,
+      "ante_difference": 1.69,
+      "steps_difference": 31.9,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.96,
+      "unique_antes_difference": 1.68,
+      "ante_difference": 1.68,
+      "steps_difference": 48.97,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.5,
+      "unique_antes_difference": 1.37,
+      "ante_difference": 1.37,
+      "steps_difference": 29.7,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.71,
+      "unique_antes_difference": 1.13,
+      "ante_difference": 1.13,
+      "steps_difference": 12.4,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.16,
+      "unique_antes_difference": 1.55,
+      "ante_difference": 1.55,
+      "steps_difference": 41.0,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.36,
+      "unique_antes_difference": 2.21,
+      "ante_difference": 2.21,
+      "steps_difference": 57.92,
+      "truncated_pairs": 0
+    },
+    "Red Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.51,
+      "unique_antes_difference": 1.93,
+      "ante_difference": 1.93,
+      "steps_difference": 47.95,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.96,
+      "unique_antes_difference": 1.83,
+      "ante_difference": 1.83,
+      "steps_difference": 46.14,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.81,
+      "unique_antes_difference": 1.94,
+      "ante_difference": 1.94,
+      "steps_difference": 45.57,
+      "truncated_pairs": 0
+    },
+    "Green Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.6,
+      "unique_antes_difference": 1.82,
+      "ante_difference": 1.82,
+      "steps_difference": 43.41,
+      "truncated_pairs": 0
+    },
+    "Black Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 4.36,
+      "unique_antes_difference": 0.91,
+      "ante_difference": 0.91,
+      "steps_difference": 16.95,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.95,
+      "unique_antes_difference": 1.28,
+      "ante_difference": 1.28,
+      "steps_difference": 12.72,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 9.69,
+      "unique_antes_difference": 2.28,
+      "ante_difference": 2.28,
+      "steps_difference": 60.03,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.24,
+      "unique_antes_difference": 2.44,
+      "ante_difference": 2.44,
+      "steps_difference": 73.28,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.32,
+      "unique_antes_difference": 1.76,
+      "ante_difference": 1.76,
+      "steps_difference": 38.34,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.43,
+      "unique_antes_difference": 1.4,
+      "ante_difference": 1.4,
+      "steps_difference": 29.59,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.01,
+      "unique_antes_difference": 1.64,
+      "ante_difference": 1.64,
+      "steps_difference": 49.43,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.55,
+      "unique_antes_difference": 1.19,
+      "ante_difference": 1.19,
+      "steps_difference": 27.61,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.53,
+      "unique_antes_difference": 1.45,
+      "ante_difference": 1.45,
+      "steps_difference": 24.81,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.94,
+      "unique_antes_difference": 0.86,
+      "ante_difference": 0.86,
+      "steps_difference": 2.78,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 11.04,
+      "unique_antes_difference": 2.33,
+      "ante_difference": 2.33,
+      "steps_difference": 71.13,
+      "truncated_pairs": 0
+    },
+    "Red Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 1,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 1,
+      "ante_only": 0,
+      "neither": 99,
+      "win_difference": 0.01,
+      "win_difference_95": [
+        -0.04638026851014537,
+        0.06542355544806071
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 9.84,
+      "unique_antes_difference": 2.35,
+      "ante_difference": 2.35,
+      "steps_difference": 77.16,
+      "truncated_pairs": 0
+    },
+    "Blue Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.14,
+      "unique_antes_difference": 2.24,
+      "ante_difference": 2.24,
+      "steps_difference": 49.87,
+      "truncated_pairs": 0
+    },
+    "Yellow Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.86,
+      "unique_antes_difference": 2.13,
+      "ante_difference": 2.13,
+      "steps_difference": 58.19,
+      "truncated_pairs": 0
+    },
+    "Green Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 8.67,
+      "unique_antes_difference": 2.13,
+      "ante_difference": 2.13,
+      "steps_difference": 53.95,
+      "truncated_pairs": 0
+    },
+    "Black Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 3.89,
+      "unique_antes_difference": 0.71,
+      "ante_difference": 0.71,
+      "steps_difference": 14.48,
+      "truncated_pairs": 0
+    },
+    "Magic Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.82,
+      "unique_antes_difference": 1.53,
+      "ante_difference": 1.53,
+      "steps_difference": 28.91,
+      "truncated_pairs": 0
+    },
+    "Nebula Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.93,
+      "unique_antes_difference": 1.26,
+      "ante_difference": 1.26,
+      "steps_difference": 27.61,
+      "truncated_pairs": 0
+    },
+    "Ghost Deck / White Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.12,
+      "unique_antes_difference": 2.39,
+      "ante_difference": 2.39,
+      "steps_difference": 69.13,
+      "truncated_pairs": 0
+    },
+    "Abandoned Deck / Red Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 10.15,
+      "unique_antes_difference": 2.15,
+      "ante_difference": 2.15,
+      "steps_difference": 59.56,
+      "truncated_pairs": 0
+    },
+    "Checkered Deck / Green Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 9.0,
+      "unique_antes_difference": 1.55,
+      "ante_difference": 1.55,
+      "steps_difference": 29.27,
+      "truncated_pairs": 0
+    },
+    "Zodiac Deck / Black Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.38,
+      "unique_antes_difference": 1.69,
+      "ante_difference": 1.69,
+      "steps_difference": 51.4,
+      "truncated_pairs": 0
+    },
+    "Painted Deck / Blue Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.86,
+      "unique_antes_difference": 1.4,
+      "ante_difference": 1.4,
+      "steps_difference": 20.48,
+      "truncated_pairs": 0
+    },
+    "Anaglyph Deck / Purple Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 6.16,
+      "unique_antes_difference": 1.32,
+      "ante_difference": 1.32,
+      "steps_difference": 23.11,
+      "truncated_pairs": 0
+    },
+    "Plasma Deck / Orange Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 7.43,
+      "unique_antes_difference": 0.99,
+      "ante_difference": 0.99,
+      "steps_difference": 19.37,
+      "truncated_pairs": 0
+    },
+    "Erratic Deck / Gold Stake": {
+      "games": 100,
+      "blind_wins": 0,
+      "ante_wins": 0,
+      "both": 0,
+      "blind_only": 0,
+      "ante_only": 0,
+      "neither": 100,
+      "win_difference": 0.0,
+      "win_difference_95": [
+        -0.04783565310423349,
+        0.04783565310423349
+      ],
+      "discordance_p": 1.0,
+      "unique_blinds_difference": 5.99,
+      "unique_antes_difference": 1.03,
+      "ante_difference": 1.03,
+      "steps_difference": 17.1,
+      "truncated_pairs": 0
+    }
+  }
+}

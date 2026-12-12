@@ -169,4 +169,14 @@ The [comparison code](python/barlatro/compare.py) checks that both agents traine
 
 The report separates games won by both agents, by just one and by neither. The approximate 95% interval for the win difference uses two 97.5% Wilson intervals for the two exclusive win categories. Subtracting opposite endpoints provides a conservative interval even when no games are won. The two-sided exact McNemar test uses the number of games won by just one agent. An individual subgroup can have few wins, and the many deck and stake summaries are exploratory. These intervals describe game sampling, with one training seed.
 
+### Comparing widths
+
+[The size comparison](scripts/compare_sizes.py) matches each model file to its evaluation by SHA-256. It checks the training settings, decision counts, game order, seed range and sampling stream. Within each reward objective, it compares Medium with Small, Large with Small and Large with Medium. All differences here are **larger minus smaller**. For example, a negative difference in decisions means the larger policy played shorter games.
+
+Win differences use the same conservative interval and exact paired test as the reward comparison. For distinct clears and decisions, we subtract within each matched game, take the average difference and report an approximate 95% interval of the mean using 1.96 standard errors. These are exploratory comparisons across six trained policies. The intervals do not account for multiple comparisons or variation across training seeds.
+
+[The training chart](scripts/plot_training.py) counts first clears per 1,000 decisions, including decisions in unfinished games. Each point averages up to the stated number of preceding updates including the current one. Sorting or swapping consumes one decision. The bottom row shows what fraction of all decisions the agents spend on these moves. This helps distinguish clearing more blinds per game from clearing them more efficiently.
+
+### Checking the reward record
+
 The [voucher replay test](tests/test_rewards.py) reproduces a complete recorded sequence that purchases both Hieroglyph and Petroglyph. Its 20 blind clears include two full revisits, giving 14 distinct slots and four distinct boss antes. Each policy would receive its corresponding count over that trajectory. The fixture is for tests only.
