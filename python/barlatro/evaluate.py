@@ -6,13 +6,53 @@ import argparse
 import hashlib
 import json
 import math
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import torch
 
-from ._native import META, Batch
+from ._native import ACTIONS, META, OPTIONS, STATE, WIDTH, Batch
 from .policy import Policy, load_policy, prior, unpack
+
+
+class Breakdown:
+    """Count choices and blind encounters using only the revealed game state."""
+
+    def __init__(self):
+        self.actions = np.zeros(len(ACTIONS), dtype=np.int64)
+        self.visits = Counter()
+        self.losses = Counter()
+        self.before = ACTIONS.index("SelectBlind")
+
+    def record(self, env, frame, choices, live, current):
+        options = frame[:, META + STATE :].reshape(-1, OPTIONS, WIDTH)
+        kinds = options[np.arange(len(frame)), choices, 1].astype(np.int64)
+        self.actions += np.bincount(kinds[live], minlength=len(ACTIONS))
+        for i in np.flatnonzero((kinds == self.before) & live):
+            row = env.describe(int(i), choices[i])
+            current[i] = row["blind"] or "Unknown"
+            self.visits[current[i]] += 1
+
+    def finish(self, frame, current):
+        for i in np.flatnonzero((frame[:, 1] > 0) & (frame[:, 4] == 0) & (frame[:, 6] == 0)):
+            self.losses[current[i]] += 1
+
+    def summary(self):
+        return {
+            "actions": dict(zip(ACTIONS, self.actions.tolist(), strict=True)),
+            "blinds": {
+                name: {
+                    "encounters": n,
+                    "losses": self.losses[name],
+                    "loss_rate": self.losses[name] / n,
+                }
+                for name, n in sorted(
+                    self.visits.items(), key=lambda item: (-self.losses[item[0]], item[0])
+                )
+            },
+            "other_losses": sum(n for key, n in self.losses.items() if key not in self.visits),
+        }
 
 
 @torch.inference_mode()
@@ -23,6 +63,7 @@ def evaluate(
     threads: int = 2,
     batch: int = 128,
     max_steps: int = 2000,
+    breakdown: Breakdown | None = None,
 ) -> np.ndarray:
     """Return [seed, blinds, ante, won, length, truncated] in input order."""
     if not seeds or not 0 < batch <= 8192 or max_steps < 1:
@@ -38,11 +79,16 @@ def evaluate(
         stats = np.empty((len(chunk), 6), dtype=np.int64)
         stats[:, 0] = chunk
         live = np.ones(len(chunk), dtype=bool)
+        current = [None] * len(chunk)
         for _ in range(max_steps):
             obs = torch.from_numpy(frame[:, META:]).to(device)
             logits = prior(obs) if model is None else model(obs)[0]
-            choices = logits.argmax(-1)
-            frame = unpack(env.step(choices.tolist()))
+            choices = logits.argmax(-1).tolist()
+            if breakdown is not None:
+                breakdown.record(env, frame, choices, live, current)
+            frame = unpack(env.step(choices))
+            if breakdown is not None:
+                breakdown.finish(frame, current)
             done = frame[:, 1] > 0
             if (done & ~live).any():
                 raise RuntimeError("Repeated terminal result")
@@ -103,6 +149,9 @@ def main():
     parser.add_argument("--episodes", type=int, default=1000)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument(
+        "--breakdown", action="store_true", help="Count actions and losses by blind"
+    )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(1)
@@ -123,7 +172,10 @@ def main():
         report["policy_sha256"] = hashlib.sha256(args.model.read_bytes()).hexdigest()
     scores = {}
     for name, model in models.items():
-        rows = evaluate(model, seeds, threads=args.threads)
+        counts = Breakdown() if args.breakdown else None
+        rows = evaluate(model, seeds, threads=args.threads, breakdown=counts)
+        if counts is not None:
+            report.setdefault("breakdown", {})[name] = counts.summary()
         report["agents"][name] = summarize(rows)
         scores[name] = rows
         if args.out:

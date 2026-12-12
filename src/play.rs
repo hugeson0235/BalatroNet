@@ -279,8 +279,17 @@ fn bonus(gs: &GameState, jokers: &[&Card], ht: HandType) -> Bonus {
                 )
             }
             "j_loyalty_card" if a.loyalty_remaining.unwrap_or(1.) == 0. => b.times *= 4.,
-            "j_fortune_teller" | "j_swashbuckler" | "j_popcorn" | "j_flash" | "j_red_card"
-            | "j_ceremonial" => b.add += a.mult as f32,
+            "j_fortune_teller" => {
+                b.add += gs
+                    .consumeable_usage
+                    .totals
+                    .get("tarot")
+                    .copied()
+                    .unwrap_or(0.) as f32
+            }
+            "j_swashbuckler" | "j_popcorn" | "j_flash" | "j_red_card" | "j_ceremonial" => {
+                b.add += a.mult as f32
+            }
             "j_stencil" | "j_hologram" | "j_throwback" | "j_constellation" | "j_ramen"
             | "j_madness" | "j_vampire" | "j_lucky_cat" | "j_campfire" | "j_obelisk" => {
                 b.times *= (a.x_mult as f32).max(1.)
@@ -305,6 +314,7 @@ struct Play {
     scoring: f32,
     unknown: f32,
     kept: f32,
+    tactical: [f32; 13],
 }
 
 /// Four draw plans: keep duplicates, chase one suit, chase a straight, cycle
@@ -315,6 +325,7 @@ fn discards(
     best: f32,
     need: f32,
     hands: f32,
+    blackboard: bool,
     out: &mut Vec<Choice>,
 ) {
     let mut counts = [0u8; 15];
@@ -359,7 +370,15 @@ fn discards(
                 },
                 base - 4. * f32::from(f.eval.flush_suits & (1 << suit) != 0),
                 base - 4. * f32::from(straight),
-                base,
+                if blackboard {
+                    base + if f.eval.flush_suits & 5 == 0 {
+                        2.5
+                    } else {
+                        -2.
+                    }
+                } else {
+                    base
+                },
             ]
         })
         .collect();
@@ -418,6 +437,12 @@ fn discards(
         c.x[19] = pairs as f32 / 3.;
         c.x[20] = value / 6.;
         c.x[21] = (ratio * hands).min(3.);
+        c.x[48] = f32::from(blackboard);
+        c.x[49] = f32::from(k == 3 && blackboard);
+        c.x[50] = (best / need).min(1.);
+        c.x[53] = f32::from(hands == 1.);
+        c.x[60] = (hands * best / need).min(3.);
+
         out.push(c);
     }
 }
@@ -453,7 +478,17 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
     let flower = count("j_flower_pot");
     let held_mult = faces.iter().map(|f| f.held_add).sum::<f32>();
     let splash = has("j_splash");
-    let blackboard = has("j_blackboard");
+    let blackboard = count("j_blackboard");
+    let sharp = has("j_card_sharp");
+    let pair = gs.hands[HandType::Pair.index()];
+    let favour_pairs = sharp || has("j_supernova") || has("j_duo") || pair.level >= 3.;
+    let mut freq = [0_u8; 15];
+    for f in &faces {
+        if let Some(r) = f.eval.id {
+            freq[r as usize] += 1;
+        }
+    }
+    let pairs = freq.iter().filter(|&&v| v >= 2).count();
     let blind = gs.blind.as_ref().filter(|b| !b.disabled);
     let boss = blind.and_then(|b| b.key).map_or("", |k| k.key());
     let hands = gs.current_round.hands_left.max(1.) as f32;
@@ -498,6 +533,8 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
         let mut unknown = 0.;
         let mut keep = 0.;
         let mut red_left = red;
+        let mut left = freq;
+        let mut intact = pairs;
         for (p, &i) in ids.iter().enumerate() {
             let f = faces[i as usize];
             held /= f.held;
@@ -505,6 +542,13 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
             red_left -= usize::from(f.eval.flush_suits & 5 == 0);
             unknown += f32::from(f.hidden);
             keep += f.keep;
+            if let Some(rank) = f.eval.id {
+                let v = &mut left[rank as usize];
+                if *v == 2 {
+                    intact -= 1;
+                }
+                *v -= 1;
+            }
             if info.scoring & (1 << p) != 0 || splash || f.eval.id.is_none() {
                 if f.active {
                     let n = f.repeats + if first { 2 * chad } else { 0 };
@@ -548,8 +592,8 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
             mult += bus;
         }
         mult = mult * b.times + b.add;
-        if blackboard && red_left == 0 {
-            mult *= 3.;
+        if blackboard > 0 && red_left == 0 {
+            mult *= 3f32.powi(blackboard);
         }
         if seeing > 0 && scoring >= 2 && suits & 4 != 0 && suits & 11 != 0 {
             mult *= 2f32.powi(seeing);
@@ -568,7 +612,24 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
             0.
         };
         let reset_cost = if bus > 0. && scored_face { 0.45 } else { 0. };
-        let value = points.ln_1p() + 0.015 * cycle - 0.14 * keep + growth - reset_cost;
+        // If more hands will be needed, do not split the next
+        // pair for a few extra chips or leave a lone red card for Blackboard.
+        let clear = points >= need;
+        let can_build = hands > 1. && !clear;
+        let preserve = if can_build && favour_pairs {
+            0.085 * intact as f32
+        } else {
+            0.
+        };
+        let black = if can_build && blackboard > 0 {
+            0.065 * red_left as f32
+        } else {
+            0.
+        };
+        let hold = if hands > 1. || clear { keep } else { 0. };
+        let value = points.ln_1p() + 0.015 * cycle - 0.14 * hold + growth - reset_cost + preserve
+            - black
+            + 0.8 * f32::from(clear);
         if top[h].is_none_or(|p| value > p.value) {
             top[h] = Some(Play {
                 slot,
@@ -579,6 +640,21 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
                 scoring: info.scoring.count_ones() as f32,
                 unknown,
                 kept: keep,
+                tactical: [
+                    blackboard as f32,
+                    f32::from(blackboard > 0 && red_left == 0),
+                    (points / need).min(1.),
+                    f32::from(invalid),
+                    intact as f32 / 3.,
+                    f32::from(hands == 1.),
+                    f32::from(sharp),
+                    f32::from(sharp && level.played_this_round > 0.),
+                    f32::from(favour_pairs),
+                    f32::from(ht == HandType::Pair),
+                    (points / need).max(0.001).ln().clamp(-5., 3.),
+                    (red_left as f32) / 5.,
+                    growth - reset_cost,
+                ],
             });
         }
     }
@@ -615,10 +691,11 @@ pub fn add(gs: &GameState, table: &[FactoredAction], out: &mut Vec<Choice>) {
         c.x[25] = p.kept / 3.;
         c.x[26] = f32::from(gs.hands[h].played_this_round > 0.);
         c.x[27] = gs.hands[h].level as f32 / 10.;
+        c.x[48..61].copy_from_slice(&p.tactical);
         out.push(c);
     }
     if table.last().is_some_and(|a| a.action_type == T::Discard) {
-        discards(&faces, table, best, need, hands, out);
+        discards(&faces, table, best, need, hands, blackboard > 0, out);
     }
 }
 
@@ -691,5 +768,54 @@ mod tests {
         c.ability.mult = 888.;
         c.debuff = !c.debuff;
         assert_eq!(before, features(&game.gs));
+    }
+
+    fn hand(keys: &[&str], fronts: &[&str]) -> Game {
+        use jackdaw_core::area::AreaId;
+        use jackdaw_core::card::set_base;
+        let mut game = fixture(keys);
+        game.step(&Action::SelectBlind).unwrap();
+        while game.gs.areas.hand().len() > fronts.len() {
+            game.gs.areas.remove(AreaId::Hand, 0);
+        }
+        for (i, &front) in fronts.iter().enumerate() {
+            let card = jackdaw_data::card_by_key(front).unwrap();
+            game.gs.areas.hand_mut()[i].base = Some(set_base(None, card, true));
+        }
+        game
+    }
+
+    fn candidate(typ: T, selection: &[usize]) -> FactoredAction {
+        let mut a = FactoredAction::new(typ);
+        a.card_target = Selection::new(selection);
+        a
+    }
+
+    #[test]
+    fn keep_another_pair_for_a_repeat_bonus() {
+        let game = hand(&["j_card_sharp"], &["H_A", "S_A", "C_2", "H_2", "D_8"]);
+        let candidates = [
+            candidate(T::PlayHand, &[0, 1, 2]),
+            candidate(T::PlayHand, &[0, 1, 4]),
+        ];
+        let mut choices = Vec::new();
+        add(&game.gs, &candidates, &mut choices);
+        assert_eq!(choices.len(), 1);
+        assert_eq!(choices[0].slot, 1);
+        assert!(choices[0].x[52] > 0.);
+    }
+
+    #[test]
+    fn blackboard_scores_a_pair_with_only_black_cards_left() {
+        let game = hand(&["j_blackboard"], &["H_A", "D_A", "C_2", "H_8", "S_K"]);
+        let candidates = [
+            candidate(T::PlayHand, &[0, 1, 2]),
+            candidate(T::PlayHand, &[0, 1, 3]),
+        ];
+        let mut choices = Vec::new();
+        add(&game.gs, &candidates, &mut choices);
+        assert_eq!(choices[0].slot, 1);
+        assert_eq!(choices[0].x[49], 1.);
+        assert_eq!(choices[0].x[59], 0.);
     }
 }

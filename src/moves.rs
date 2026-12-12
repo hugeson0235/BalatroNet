@@ -183,38 +183,6 @@ fn target_preference(gs: &GameState, a: FactoredAction) -> f32 {
     pref
 }
 
-fn arrange(gs: &GameState, a: FactoredAction) -> bool {
-    if !matches!(a.action_type, T::SwapJokersRight) {
-        return false;
-    }
-    let i = a.entity_target.unwrap() as usize;
-    let jokers = gs.areas.jokers();
-    let (Some(l), Some(r)) = (jokers.get(i), jokers.get(i + 1)) else {
-        return false;
-    };
-    let times = |c: &Card| {
-        c.ability.x_mult > 1.
-            || matches!(
-                c.center.key(),
-                "j_card_sharp"
-                    | "j_acrobat"
-                    | "j_blackboard"
-                    | "j_baseball"
-                    | "j_duo"
-                    | "j_trio"
-                    | "j_stencil"
-                    | "j_hologram"
-                    | "j_constellation"
-                    | "j_cavendish"
-            )
-    };
-    visible(l)
-        && visible(r)
-        && times(l)
-        && !times(r)
-        && !matches!(r.center.key(), "j_blueprint" | "j_brainstorm")
-}
-
 pub fn encode(env: &GymEnv, state: &mut [f32], out: &mut [f32], indices: &mut [usize]) -> usize {
     let gs = &env.game().gs;
     let areas = &gs.areas;
@@ -260,12 +228,19 @@ pub fn encode(env: &GymEnv, state: &mut [f32], out: &mut [f32], indices: &mut [u
     if n > 0 {
         play::add(gs, &table[..n], &mut choices);
     }
+    let order = crate::lineup::order(gs);
     let mut slot = n;
     while slot < table.len() {
         let mut selected = slot;
         let a = table[slot];
         slot += 1;
-        if a.action_type.is_free() && !arrange(gs, a) {
+        if a.action_type.is_free()
+            && !(a.action_type == T::SwapJokersRight
+                && a.entity_target.is_some_and(|i| {
+                    let i = i as usize;
+                    i + 1 < order.len() && order[i] > order[i + 1]
+                }))
+        {
             continue;
         }
         if a.card_target.is_some() {
@@ -308,6 +283,7 @@ pub fn encode(env: &GymEnv, state: &mut [f32], out: &mut [f32], indices: &mut [u
         choices.push(Choice::new(0, table[0]));
     }
     crate::context::enrich(gs, state, &mut choices, &table);
+    crate::project::enrich(gs, state, &mut choices, &table);
     if choices.len() > OPTIONS {
         choices.sort_by(|a, b| b.x[4].total_cmp(&a.x[4]));
         choices.truncate(OPTIONS);

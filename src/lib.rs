@@ -2,8 +2,10 @@
 //! transitions come from the pinned Jackdaw library.
 #![forbid(unsafe_code)]
 mod context;
+mod lineup;
 mod moves;
 mod play;
+mod project;
 mod rank;
 
 use jackdaw_core::card::{Card, Facing};
@@ -21,9 +23,9 @@ use rayon::prelude::*;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const META: usize = 8;
-const STATE: usize = 672;
+const STATE: usize = 704;
 const OPTIONS: usize = 24;
-const WIDTH: usize = 48;
+const WIDTH: usize = 64;
 const ROW: usize = META + STATE + OPTIONS * WIDTH;
 
 fn spec(seed: &str) -> RunSpec {
@@ -341,6 +343,8 @@ impl Batch {
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Batch>()?;
     m.add("META", META)?;
+    let names = jackdaw_env::action::ActionType::ALL.map(|action| action.name());
+    m.add("ACTIONS", names.to_vec())?;
     m.add("TAGS", jackdaw_data::TAGS.len())?;
     m.add("BLINDS", jackdaw_data::BLINDS.len())?;
     m.add("STATE", STATE)?;

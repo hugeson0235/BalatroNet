@@ -18,7 +18,7 @@ def test_replay_in_jackdaw(trained):
     torch.set_num_threads(1)
     if trained:
         path = Path(__file__).resolve().parents[1] / "models" / "best.npz"
-        agent = load_policy(path)[0]
+        agent = load_policy(path, upgrade=True)[0]
     seeds = list(range(7200, 7232))
     batch = Batch(seeds, auto=False)
     frame = unpack(batch.observe())

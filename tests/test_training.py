@@ -6,8 +6,10 @@ import json
 import numpy as np
 import pytest
 import torch
-from barlatro.policy import Policy, load_policy, save_policy
-from barlatro.train import Settings, Trainer, gae
+from barlatro._native import META, Batch
+from barlatro.choose import choose
+from barlatro.policy import Policy, load_policy, save_policy, unpack
+from barlatro.train import Settings, Trainer, gae, targets
 
 
 def small(**overrides):
@@ -32,6 +34,9 @@ def small(**overrides):
         {"target_kl": -0.02},
         {"entropy": -1},
         {"seed": -1},
+        {"win_mix": 1.01},
+        {"win_lambda": -0.01},
+        {"win_warmup": -1},
     ],
 )
 def test_sanity_checks(override):
@@ -108,15 +113,21 @@ def test_invalid_checkpoint_is_rejected(tmp_path):
         load_policy(file)
 
 
-def test_resume_matches_continuous_training(tmp_path):
-    original = Trainer(tmp_path / "a", small(horizon=48), "cpu")
+@pytest.mark.parametrize("mix", [0.0, 0.55])
+def test_resume_matches_continuous_training(tmp_path, mix):
+    original = Trainer(tmp_path / "a", small(horizon=48, win_mix=mix), "cpu")
     original.run(2, verbose=False)
     snapshot = tmp_path / "saved.npz"
     snapshot.write_bytes((original.out / "resume.npz").read_bytes())
     old_best = (original.out / "best.npz").read_bytes()
+    best_archive = original.out / "best-resume.npz"
+    with np.load(best_archive, allow_pickle=False) as archive:
+        assert archive["current"].tobytes() == old_best
+        assert "best" not in archive
     original.run(2, verbose=False)
     restored = Trainer.resume(snapshot, tmp_path / "b", "cpu")
     assert restored.update_count == 2
+    assert (restored.out / "resume.npz").is_file()
     assert (restored.out / "best.npz").read_bytes() == old_best
     restored.run(2, verbose=False)
     assert restored.best_summary == original.best_summary
@@ -151,6 +162,8 @@ def test_v1_upgrade_keeps_existing_columns_and_zeros_new_inputs(tmp_path):
     with np.load(file, allow_pickle=False) as data:
         arrays = dict(data)
     del arrays["tag.weight"]
+    for key in ("value.2.weight", "value.2.bias"):
+        arrays[key] = arrays[key][:1]
     arrays["state.0.weight"] = arrays["state.0.weight"][:, :782]
     arrays["key.weight"] = arrays["key.weight"][:, :64]
     meta = json.loads(str(arrays["_metadata"]))
@@ -164,3 +177,95 @@ def test_v1_upgrade_keeps_existing_columns_and_zeros_new_inputs(tmp_path):
         w = new.state_dict()[key]
         assert not w[:, end:].any()
         np.testing.assert_array_equal(w[:, :end].numpy(), arrays[key])
+
+
+def test_win_targets_use_only_terminal_outcomes_and_bootstrap_unfinished_games():
+    cfg = small(win_mix=1.0, win_warmup=0, win_lambda=1.0)
+    trans = torch.zeros((4, 2, 5))
+    # The first lane wins after 2 decisions, then loses a new game.
+    trans[1, 0, 1] = 1.0
+    trans[1, 0, 4] = 1.0
+    trans[3, 0, 1] = 1.0
+    trans[2, 1, 1] = 1.0
+    trans[:, :, 0] = torch.tensor([[0.0, 0.0], [0.5, 4.0], [0.0, 2.0], [1.0, 10.0]])
+    values = torch.zeros((4, 2, 2))
+    values[:, :, 1] = torch.tensor([[-2.0, 1.0], [0.0, 3.0], [2.0, 1.0], [-2.0, -1.0]])
+    bootstrap = torch.tensor([[1.0, 8.0], [2.0, 0.0]])
+    actor, returns = targets(trans, values, bootstrap, cfg, 0)
+    torch.testing.assert_close(
+        returns[:, 1].view(4, 2), torch.tensor([[1.0, 0.0], [1.0, 0.0], [0.0, 0.0], [0.0, 0.5]])
+    )
+    trans[:, :, 0] += 5.0
+    another, new_returns = targets(trans, values, bootstrap, cfg, 0)
+    torch.testing.assert_close(actor, another)
+    assert not torch.equal(returns[:, 0], new_returns[:, 0])
+    assert torch.isfinite(actor).all()
+
+
+def test_upgrade_from_v2_preserves_both_actor_and_old_critic(tmp_path):
+    torch.manual_seed(73)
+    model = Policy().eval()
+    with torch.no_grad():
+        model.score[-1].weight.uniform_(-0.1, 0.1)
+        model.value[-1].weight.uniform_(-0.1, 0.1)
+        model.state[0].weight[:, 864:] = 0.0
+        model.key.weight[:, 80:] = 0.0
+    path = tmp_path / "v2.npz"
+    save_policy(model, path, 256)
+    with np.load(path, allow_pickle=False) as data:
+        real = dict(data)
+    meta = json.loads(str(real["_metadata"]))
+    meta.update(format=2, features=1824)
+    real["_metadata"] = json.dumps(meta)
+    real["state.0.weight"] = real["state.0.weight"][:, :864]
+    real["key.weight"] = real["key.weight"][:, :80]
+    for key in ("value.2.weight", "value.2.bias"):
+        real[key] = real[key][:1]
+    np.savez(path, **real)
+    new, _ = load_policy(path, upgrade=True)
+    trainer = Trainer(tmp_path / "train", small(), "cpu")
+    frame = torch.from_numpy(trainer.frame[:, META:])
+    torch.testing.assert_close(model(frame), new(frame), atol=0, rtol=0)
+    assert not new(frame, dual=True)[1][:, 1].any()
+
+
+def test_packed_candidate_scoring_matches_dense_outputs_and_gradients():
+    torch.manual_seed(125)
+    agent = Policy()
+    with torch.no_grad():
+        agent.score[-1].weight.uniform_(-0.25, 0.25)
+    batch = Batch(list(range(68, 132)))
+    sample = torch.from_numpy(unpack(batch.step([0] * 64))[:, META:])
+    full = agent(sample)[0]
+    dense = torch.cat([agent(part)[0] for part in sample.split(16)], 0)
+    torch.testing.assert_close(full, dense, rtol=1e-5, atol=2e-6)
+    slot = full.detach().argmax(1)
+
+    def gradient(logits):
+        agent.zero_grad(set_to_none=True)
+        logits.log_softmax(1).gather(1, slot[:, None]).mean().backward()
+        return {
+            name: p.grad.detach().clone()
+            for name, p in agent.named_parameters()
+            if p.grad is not None
+        }
+
+    torch.testing.assert_close(gradient(full), gradient(dense), rtol=1e-4, atol=1e-6)
+
+
+def test_choice_deduplicates_identical_snapshots_and_breaks_ties_by_order(tmp_path):
+    torch.set_num_threads(1)
+    a, b, c = (tmp_path / name for name in ("a.npz", "b.npz", "c.npz"))
+    model = Policy()
+    expected = save_policy(model, a, 1)
+    b.write_bytes(a.read_bytes())
+    save_policy(model, c, 2)
+    winner, report = choose([a, b, c], start=17, count=3, weight=64.0, threads=1)
+    assert len(report["candidates"]) == 2
+    assert winner == a
+    assert report["selected_sha256"] == expected
+    assert report["candidates"][0]["score"] == report["candidates"][1]["score"]
+    with pytest.raises(ValueError):
+        choose([a], start=0, count=3, weight=-1.0)
+    with pytest.raises(ValueError):
+        choose([], start=0, count=3, weight=8.0)

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 from barlatro._native import META, OPTIONS, STATE, WIDTH, Batch
-from barlatro.evaluate import evaluate, paired_gain, summarize, win_interval
+from barlatro.evaluate import Breakdown, evaluate, paired_gain, summarize, win_interval
 from barlatro.policy import Policy, prior, split, unpack
 from barlatro.trace import trace
 from barlatro.train import sample
@@ -150,3 +150,21 @@ def test_uncertainty_and_pairing():
     assert diff["improved"] == 2 and diff["worsened"] == 1 and diff["mean"] == 0.25
     with pytest.raises(ValueError):
         win_interval(2, 1)
+
+
+def test_blind_breakdown_counts_live_decisions_once():
+    seeds = list(range(70, 103))
+    events = Breakdown()
+    report = evaluate(None, seeds, batch=16, breakdown=events)
+    np.testing.assert_array_equal(report, evaluate(None, seeds, batch=16))
+    stats = events.summary()
+    assert sum(stats["actions"].values()) == int(report[:, 4].sum())
+    losses = sum(v["losses"] for v in stats["blinds"].values())
+    assert losses + int(report[:, 3].sum()) == len(report)
+    encounters = sum(v["encounters"] for v in stats["blinds"].values())
+    assert stats["actions"]["SelectBlind"] == encounters
+    assert "Unknown" not in stats["blinds"]
+    assert stats["other_losses"] == 0
+    stopped = Breakdown()
+    evaluate(None, seeds, max_steps=1, breakdown=stopped)
+    assert not sum(stopped.losses.values())

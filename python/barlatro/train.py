@@ -39,6 +39,9 @@ class Settings:
     entropy: float = 0.015
     target_kl: float = 0.018
     win_bonus: float = 0.0
+    win_mix: float = 0.0
+    win_lambda: float = 0.98
+    win_warmup: int = 64
     score_win_weight: float = 8.0
     eval_every: int = 32
     validation: int = 256
@@ -62,6 +65,8 @@ class Settings:
             raise ValueError("At most 64 simulator threads and 8192 games are supported")
         if not all(math.isfinite(v) for v in asdict(self).values()):
             raise ValueError("Settings must be finite")
+        if not (0 <= self.win_mix <= 1 and 0 <= self.win_lambda <= 1 and self.win_warmup >= 0):
+            raise ValueError("Invalid win advantage settings")
         if self.win_bonus < 0 or self.score_win_weight < 0:
             raise ValueError("Win weights must be nonnegative")
         if self.envs * self.horizon % self.minibatch:
@@ -89,6 +94,34 @@ def gae(
         last = delta[t] + (discounts[t] * lam) * last
         advantages[t] = last
     return advantages
+
+
+def normalize(x: Tensor) -> Tensor:
+    return (x - x.mean()) / x.std(unbiased=False).clamp_min(1e-8)
+
+
+def targets(
+    trans: Tensor, values: Tensor, bootstrap: Tensor, cfg: Settings, update: int
+) -> tuple[Tensor, Tensor]:
+    """Normalize advantages separately to avoid dependence on the reward units.
+
+    The first critic uses the shaped rewards and discount. The second estimates
+    the probability of a win, with no reward for individual blinds or delay.
+    Its traces end at the same game boundaries. A nonterminal horizon bootstraps
+    from the next state's probability. Only actor advantages are mixed.
+    """
+    done = trans[:, :, 1]
+    reward_value = values[:, :, 0]
+    a = gae(trans[:, :, 0], done, reward_value, bootstrap[:, 0], cfg.gamma, cfg.gae_lambda)
+    actor = normalize(a)
+    win_return = torch.zeros_like(actor)
+    if cfg.win_mix:
+        probs = values[:, :, 1].sigmoid()
+        win = gae(trans[:, :, 4], done, probs, bootstrap[:, 1].sigmoid(), 1.0, cfg.win_lambda)
+        win_return = (win + probs).clamp(0.0, 1.0)
+        blend = cfg.win_mix * min(1.0, (update + 1) / max(1, cfg.win_warmup))
+        actor = normalize((1.0 - blend) * actor + blend * normalize(win))
+    return actor.flatten(), torch.stack((a + reward_value, win_return), -1).flatten(0, 1)
 
 
 def sample(logits: Tensor) -> tuple[Tensor, Tensor]:
@@ -121,7 +154,14 @@ class Trainer:
         self.out.mkdir(parents=True, exist_ok=True)
         if any(
             (self.out / name).exists()
-            for name in ("settings.json", "metrics.jsonl", "best.npz", "latest.npz", "resume.npz")
+            for name in (
+                "settings.json",
+                "metrics.jsonl",
+                "best.npz",
+                "latest.npz",
+                "resume.npz",
+                "best-resume.npz",
+            )
         ):
             raise FileExistsError("Choose a new output directory for each run")
         self.initial_steps = 0
@@ -151,7 +191,8 @@ class Trainer:
         shape = (cfg.horizon, cfg.envs)
         self.x = torch.empty((*shape, FEATURES), device=self.device)
         self.actions = torch.empty(shape, dtype=torch.long, device=self.device)
-        self.lp, self.v = (torch.empty(shape, device=self.device) for _ in range(2))
+        self.lp = torch.empty(shape, device=self.device)
+        self.v = torch.empty((*shape, 2), device=self.device)
         self.transitions = np.empty((*shape, META), np.float32)
         self.hardware = (
             torch.cuda.get_device_name(self.device) if self.device.type == "cuda" else "CPU"
@@ -189,7 +230,7 @@ class Trainer:
         return row
 
     def _act(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor]:
-        logits, value = self.model(x)
+        logits, value = self.model(x, dual=True)
         actions, lp = sample(logits)
         return actions, lp, value
 
@@ -225,14 +266,11 @@ class Trainer:
             self.actions[t].copy_(actions)
             self.frame = unpack(self.sim.step(actions.tolist()))
             self.transitions[t] = self.frame[:, :META]
-        bootstrap = self.model(torch.from_numpy(self.frame[:, META:]).to(self.device))[1]
+        bootstrap = self.model(torch.from_numpy(self.frame[:, META:]).to(self.device), dual=True)[1]
         if cfg.win_bonus:
             self.transitions[:, :, 0] += cfg.win_bonus * self.transitions[:, :, 4]
-        trans = torch.as_tensor(self.transitions[:, :, :2], device=self.device)
-        adv = gae(trans[:, :, 0], trans[:, :, 1], self.v, bootstrap, cfg.gamma, cfg.gae_lambda)
-        returns = adv + self.v
-        norm = (adv - adv.mean()) / (adv.std(unbiased=False) + 1e-8)
-        return norm.flatten(), returns.flatten()
+        trans = torch.as_tensor(self.transitions[:, :, :5], device=self.device)
+        return targets(trans, self.v, bootstrap, cfg, self.update_count)
 
     def optimize(self, advantages, returns):
         cfg = self.cfg
@@ -242,7 +280,7 @@ class Trainer:
         for _ in range(cfg.epochs):
             epoch = []
             for ix in torch.randperm(len(x), device=self.device).split(cfg.minibatch):
-                logits, estimates = self.model(x[ix])
+                logits, estimates = self.model(x[ix], dual=True)
                 all_logp = logits.log_softmax(-1)
                 new = all_logp.gather(1, actions[ix, None]).squeeze(-1)
                 diff = new - logp[ix]
@@ -251,7 +289,13 @@ class Trainer:
                 actor = -torch.minimum(
                     a * ratio, a * ratio.clamp(1.0 - cfg.clip, 1.0 + cfg.clip)
                 ).mean()
-                value = 0.5 * (returns[ix] - estimates).square().mean()
+                value = 0.5 * (returns[ix, 0] - estimates[:, 0]).square().mean()
+                win_loss = value.new_zeros(())
+                if cfg.win_mix:
+                    win_loss = torch.nn.functional.binary_cross_entropy_with_logits(
+                        estimates[:, 1], returns[ix, 1]
+                    )
+                    value = value + 0.5 * win_loss
                 entropy = -(all_logp.exp() * all_logp).sum(1).mean()
                 loss = actor + 0.5 * value - cfg.entropy * entropy
                 self.optim.zero_grad(set_to_none=True)
@@ -260,7 +304,7 @@ class Trainer:
                 self.optim.step()
                 with torch.no_grad():
                     kl = (ratio - 1.0 - diff).mean()
-                    epoch.append(torch.stack((actor, value, entropy, kl, grad)))
+                    epoch.append(torch.stack((actor, value, entropy, kl, grad, win_loss)))
             mean = torch.stack(epoch).mean(0)
             metrics.append(mean)
             if mean[3].item() > 2 * cfg.target_kl:
@@ -277,7 +321,12 @@ class Trainer:
             self.lr = min(cfg.learning_rate, self.lr * 1.04)
         for group in self.optim.param_groups:
             group["lr"] = self.lr
-        return dict(zip(("policy_loss", "value_loss", "entropy", "kl", "grad"), map(float, stats)))
+        return dict(
+            zip(
+                ("policy_loss", "value_loss", "entropy", "kl", "grad", "win_loss"),
+                map(float, stats),
+            )
+        )
 
     def update(self) -> dict:
         start = time.monotonic()

@@ -63,6 +63,10 @@ def save_progress(tr: Trainer) -> None:
     with temp.open("wb") as f:
         np.savez(f, **data)
     temp.replace(tr.out / "resume.npz")
+    # Preserve the exact optimizer and active games behind the best policy.
+    if current == best:
+        temp.write_bytes((tr.out / "resume.npz").read_bytes())
+        temp.replace(tr.out / "best-resume.npz")
 
 
 def read_manifest(data) -> tuple[dict, bytes, bytes]:
@@ -126,3 +130,4 @@ def restore_progress(tr: Trainer, data, info: dict, current: bytes, best: bytes)
     )
     (tr.out / "settings.json").write_text(json.dumps(tr.settings, indent=2) + "\n")
     tr.record("resume", best=tr.best_summary)
+    save_progress(tr)
