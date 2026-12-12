@@ -12,11 +12,11 @@ The only reward is one point for clearing a blind. With `end_on_win=False` a run
 
 ## First training checkpoint
 
-This is a **CPU development checkpoint** from the new run, starting with random weights and a discount of 0.99. It has completed 64 updates or 1,966,080 decisions. Both agents below played the same 480 validation seeds, four per deck and stake.
+This is a **CPU development checkpoint** from the new run, starting with random weights and γ = 0.99 and λ = 0.95. It has completed 64 updates or 1,966,080 decisions. Both agents below played the same 480 validation seeds, four per deck and stake.
 
 | Agent | Cleared at least one blind | Mean blinds | Best ante | Wins |
 |---|---:|---:|---:|---:|
-| [PPO-Clip](models/best.npz) | 446 of 480 | 5.73 | 7 | 0 |
+| [PPO-Clip](models/best.npz) | 448 of 480 | 6.79 | 7 | 0 |
 | Random legal actions | 8 of 480 | 0.02 | 1 | 0 |
 
 Both agents finished all 480 games. These measurements track training progress and do not estimate the final win rate. See the [per-game results and learning log](results/development) and the [matching training snapshot](models/best-resume.npz).
