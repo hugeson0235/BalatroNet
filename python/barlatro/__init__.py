@@ -1,1 +1,1 @@
-"""Train a masked policy on legal decisions from Jackdaw."""
+"""Policy learning from Jackdaw game outcomes."""
