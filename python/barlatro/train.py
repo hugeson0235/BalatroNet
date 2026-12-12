@@ -191,8 +191,8 @@ class Trainer:
         if init is None:
             self.model = Policy().to(self.device)
         else:
-            self.model, previous = load_policy(init, self.device, upgrade=True)
             source = init.getvalue() if isinstance(init, io.BytesIO) else Path(init).read_bytes()
+            self.model, previous = load_policy(io.BytesIO(source), self.device, upgrade=True)
             self.initial_digest = hashlib.sha256(source).hexdigest()
             self.initial_steps = int(previous["steps"])
         self.model.train()

@@ -261,3 +261,30 @@ def test_paired_training_handles_identical_choices_and_rejects_illegal_ones():
     main, changed, other = batch.paired_step([[0, 0], [0, 0]])
     assert main == evaluation.step([0, 0])
     assert changed == [] and unpack(other).shape == (0, META + STATE + OPTIONS * WIDTH)
+
+
+def test_recent_scores_follow_actual_plays_and_clear_on_reset():
+    batch = Batch([551], max_steps=4)
+    frame = unpack(batch.step([0]))
+    assert STATE >= 768
+    assert not frame[0, META + 736 : META + 758].any()
+    # A scored hand is visible after it has been played, including a blind clear.
+    moves = split(torch.from_numpy(frame[:, META:]))[1][0]
+    position = int(torch.nonzero((moves[:, 0] > 0) & (moves[:, 1] == 0))[0, 0])
+    hand = int(moves[position, 3]) - 1
+    # Jackdaw stores log2(1 + chips) in its player observation.
+    before = np.exp2(frame[0, META + 19]) - 1
+    after = unpack(batch.step([position]))
+    scored = np.exp2(after[0, META + 19]) - 1 - before
+    history = after[0, META + 736 : META + 768]
+    assert scored > 0
+    assert history[hand] == pytest.approx(np.log1p(scored) / 10, rel=1e-5)
+    assert history[12] == history[hand]
+    assert np.count_nonzero(history[:12]) == 1
+    assert not history[13:18].any()
+    recovered = Batch([551], max_steps=4, episodes=batch.episodes())
+    np.testing.assert_array_equal(unpack(recovered.observe())[:, META:], after[:, META:])
+    batch.step([0])
+    end = unpack(batch.step([0]))
+    assert end[0, 1] == 1
+    assert not end[0, META + 736 : META + 758].any()

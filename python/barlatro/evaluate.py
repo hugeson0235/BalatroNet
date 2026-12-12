@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 from collections import Counter
@@ -183,10 +184,11 @@ def main():
         "agents": {},
     }
     if args.model:
-        model, meta = load_policy(args.model, args.device)
+        source = args.model.read_bytes()
+        model, meta = load_policy(io.BytesIO(source), args.device)
         models["ppo"] = model
         report["policy"] = meta
-        report["policy_sha256"] = hashlib.sha256(args.model.read_bytes()).hexdigest()
+        report["policy_sha256"] = hashlib.sha256(source).hexdigest()
     scores = {}
     logs = {}
     for name, model in models.items():

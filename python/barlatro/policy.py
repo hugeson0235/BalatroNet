@@ -13,7 +13,8 @@ from torch import Tensor, nn
 
 from ._native import ACTION_VERSION, BLINDS, CENTERS, META, OPTIONS, STATE, TAGS, WIDTH
 
-FORMAT = 4
+FORMAT = 5
+V4_FEATURES = 736 + 24 * 80
 V3_FEATURES = 704 + 24 * 64
 V2_FEATURES = 672 + 24 * 48
 OLD_FEATURES = 640 + 24 * 32
@@ -54,7 +55,9 @@ class Policy(nn.Module):
         self.tag = nn.Embedding(TAGS + 1, 8, padding_idx=0)
         # Original features, then boss, two tags, additional jokers,
         # economic information, projections, and purchase interactions.
-        context_width = 614 + 3 + 8 + 8 * 16 + 1 + 28 + 8 + 16 + 16 + 26 + 16 + 32 + 16 + 32 + 16
+        context_width = (
+            614 + 3 + 8 + 8 * 16 + 1 + 28 + 8 + 16 + 16 + 26 + 16 + 32 + 16 + 32 + 16 + 32
+        )
         self.state = nn.Sequential(
             nn.Linear(context_width, hidden),
             nn.LayerNorm(hidden),
@@ -129,6 +132,7 @@ class Policy(nn.Module):
                 summary[:, 44:60],
                 state[:, 704:736].clamp(-5, 5),
                 summary[:, 60:],
+                state[:, 736:768].clamp(-5, 5),
             ),
             1,
         )
@@ -186,7 +190,7 @@ def save_policy(model: Policy, file: Path, steps: int, **metadata) -> str:
 def load_policy(
     file: str | Path | io.BytesIO, device: str | torch.device = "cpu", *, upgrade: bool = False
 ) -> tuple[Policy, dict]:
-    """Load matching weights, with an explicit opt-in for a v1, v2 or v3 warm start.
+    """Load matching weights, with an explicit opt-in for a v1 through v4 warm start.
 
     Older policies lack coefficients for the additional
     state and move features. Zero padding preserves the learned linear maps on
@@ -195,7 +199,10 @@ def load_policy(
     with np.load(file, allow_pickle=False) as arrays:
         info = json.loads(str(arrays["_metadata"]))
         version = (info["format"], info["features"])
-        legacy = version in ((1, OLD_FEATURES), (2, V2_FEATURES), (3, V3_FEATURES)) and upgrade
+        legacy = (
+            version in ((1, OLD_FEATURES), (2, V2_FEATURES), (3, V3_FEATURES), (4, V4_FEATURES))
+            and upgrade
+        )
         if info["action_version"] != ACTION_VERSION or (
             not legacy and version != (FORMAT, FEATURES)
         ):
@@ -210,9 +217,12 @@ def load_policy(
                 continue
             w = torch.from_numpy(arrays[key])
             if legacy and key in ("state.0.weight", "key.weight"):
-                state_width, action_width = {1: (782, 64), 2: (864, 80), 3: (912, 112)}[
-                    info["format"]
-                ]
+                state_width, action_width = {
+                    1: (782, 64),
+                    2: (864, 80),
+                    3: (912, 112),
+                    4: (960, 144),
+                }[info["format"]]
                 expected = state_width if key == "state.0.weight" else action_width
                 if w.ndim != 2 or w.shape[1] != expected:
                     raise ValueError(f"Invalid legacy input width for {key}")

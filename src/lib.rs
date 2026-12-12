@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 mod commerce;
 mod context;
+mod history;
 mod lineup;
 mod moves;
 mod play;
@@ -25,7 +26,7 @@ use rayon::prelude::*;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const META: usize = 8;
-const STATE: usize = 736;
+const STATE: usize = 768;
 const OPTIONS: usize = 24;
 const WIDTH: usize = 80;
 const ROW: usize = META + STATE + OPTIONS * WIDTH;
@@ -50,6 +51,7 @@ struct Lane {
     episodes: u64,
     history: Vec<u16>,
     memory: play::Memory,
+    scores: history::Scores,
     indices: [usize; OPTIONS],
     n: usize,
 }
@@ -76,6 +78,7 @@ impl Lane {
             episodes: 0,
             history: Vec::new(),
             memory: play::Memory::default(),
+            scores: history::Scores::default(),
             indices: [0; OPTIONS],
             n: 0,
         })
@@ -91,6 +94,7 @@ impl Lane {
         self.env.reset(&spec(&next), Some(rng_seed))?;
         self.history.clear();
         self.memory = play::Memory::default();
+        self.scores = history::Scores::default();
         Ok(())
     }
 
@@ -105,6 +109,8 @@ impl Lane {
         for &i in &steps {
             self.memory.observe(&self.env.game().gs);
             let result = self.env.step(i as usize).map_err(|e| e.to_string())?;
+            self.scores
+                .record(&result.transition, self.env.game().gs.last_hand_played);
             if result.not_ported.is_some()
                 || result.transition.done()
                 || self.env.table().is_empty()
@@ -126,6 +132,7 @@ impl Lane {
             &mut self.indices,
             &self.memory,
         );
+        self.scores.write(&self.env.game().gs, state);
         if self.n == 0 {
             return Err("Expected at least one action in a new or restored game".into());
         }
@@ -155,6 +162,8 @@ impl Lane {
         if let Some(e) = result.not_ported {
             return Err(e);
         }
+        self.scores
+            .record(&result.transition, self.env.game().gs.last_hand_played);
         // Very rarely Jackdaw returns a live transition with no legal moves.
         // End this lane once, without taking an invented action or bootstrapping.
         let stalled = !result.transition.done() && self.env.table().is_empty();

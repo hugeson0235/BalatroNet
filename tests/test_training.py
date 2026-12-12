@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+import sys
 
 import numpy as np
 import pytest
 import torch
+from barlatro import evaluate, train
 from barlatro._native import META, Batch
 from barlatro.average import average
 from barlatro.choose import choose
@@ -64,6 +66,31 @@ def test_advantages_cut_off_on_lane_resets_and_bootstrap_live_states():
     torch.testing.assert_close(a + v, torch.tensor([[3.0, 2.5], [20.5, 1.0], [33.0, 5.0]]))
     one_step = gae(reward, done, v, bootstrap, gamma=0.5, lam=0.0)
     torch.testing.assert_close(one_step + v, torch.tensor([[3.0, 3.0], [9.0, 1.0], [33.0, 5.0]]))
+
+
+@pytest.mark.parametrize("module", [evaluate, train])
+def test_report_uses_exact_bytes_loaded(tmp_path, monkeypatch, module):
+    # A concurrent trainer may replace the file in the middle of this call.
+    source = tmp_path / "latest.npz"
+    digest = save_policy(Policy(hidden=32), source, 128)
+
+    def read_then_replace(*args, **kwargs):
+        result = load_policy(*args, **kwargs)
+        save_policy(Policy(hidden=32), source, 256)
+        return result
+
+    monkeypatch.setattr(module, "load_policy", read_then_replace)
+    if module is train:
+        trainer = Trainer(tmp_path / "new", small(), "cpu", init=source)
+        assert trainer.initial_steps == 128
+        assert trainer.initial_digest == digest
+    else:
+        args = ["evaluate", "--model", str(source), "--episodes", "1", "--out", str(tmp_path)]
+        monkeypatch.setattr(sys, "argv", args)
+        evaluate.main()
+        report = json.loads((tmp_path / "evaluation.json").read_text())
+        assert report["policy"]["steps"] == 128
+        assert report["policy_sha256"] == digest
 
 
 def test_training_checkpoints_and_warm_start(tmp_path):
@@ -333,6 +360,36 @@ def test_v3_transfer_preserves_actor_and_both_critics(tmp_path):
     x = torch.from_numpy(unpack(sim.step([0] * 39))[:, META:])
     torch.testing.assert_close(model(x, dual=True), new(x, dual=True), atol=0, rtol=0)
     arrays["key.weight"] = arrays["key.weight"][:, :111]
+    np.savez(path, **arrays)
+    with pytest.raises(ValueError, match="legacy input"):
+        load_policy(path, upgrade=True)
+
+
+def test_v4_transfer_preserves_actor_and_both_critics(tmp_path):
+    torch.manual_seed(223)
+    model = Policy().eval()
+    with torch.no_grad():
+        model.score[-1].weight.uniform_(-0.1, 0.1)
+        model.value[-1].weight.uniform_(-0.1, 0.1)
+        model.state[0].weight[:, 960:] = 0.0
+        model.key.weight[:, 144:] = 0.0
+    path = tmp_path / "old.npz"
+    save_policy(model, path, 256)
+    with np.load(path, allow_pickle=False) as data:
+        arrays = dict(data)
+    meta = json.loads(str(arrays["_metadata"]))
+    meta.update(format=4, features=2656)
+    arrays["_metadata"] = json.dumps(meta)
+    arrays["state.0.weight"] = arrays["state.0.weight"][:, :960]
+    arrays["key.weight"] = arrays["key.weight"][:, :144]
+    np.savez(path, **arrays)
+    with pytest.raises(ValueError, match="Incompatible"):
+        load_policy(path)
+    new, _ = load_policy(path, upgrade=True)
+    sim = Batch(list(range(219, 258)))
+    x = torch.from_numpy(unpack(sim.step([0] * 39))[:, META:])
+    torch.testing.assert_close(model(x, dual=True), new(x, dual=True), atol=0, rtol=0)
+    arrays["key.weight"] = arrays["key.weight"][:, :143]
     np.savez(path, **arrays)
     with pytest.raises(ValueError, match="legacy input"):
         load_policy(path, upgrade=True)
