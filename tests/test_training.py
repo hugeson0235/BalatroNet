@@ -38,6 +38,9 @@ def small(**overrides):
         {"win_mix": 1.01},
         {"win_lambda": -0.01},
         {"win_warmup": -1},
+        {"paired_mix": 0.2},
+        {"paired_mix": -0.1, "win_mix": 0.8},
+        {"paired_mix": 1.01, "win_mix": 0.8},
     ],
 )
 def test_sanity_checks(override):
@@ -114,9 +117,10 @@ def test_invalid_checkpoint_is_rejected(tmp_path):
         load_policy(file)
 
 
-@pytest.mark.parametrize("mix", [0.0, 0.55])
-def test_resume_matches_continuous_training(tmp_path, mix):
-    original = Trainer(tmp_path / "a", small(horizon=48, win_mix=mix), "cpu")
+@pytest.mark.parametrize(("mix", "paired"), [(0.0, 0.0), (0.55, 0.0), (0.85, 0.3)])
+def test_resume_matches_continuous_training(tmp_path, mix, paired):
+    cfg = small(horizon=48, win_mix=mix, paired_mix=paired)
+    original = Trainer(tmp_path / "a", cfg, "cpu")
     original.run(2, verbose=False)
     snapshot = tmp_path / "saved.npz"
     snapshot.write_bytes((original.out / "resume.npz").read_bytes())
@@ -342,3 +346,48 @@ def test_colab_replay_matches_saved_log_score_bits():
     batch = Batch([200267], threads=1, episodes=[(179, saved)])
     state = unpack(batch.observe())[0, META:]
     assert state[673].view(np.uint32) == 0x3F4BF418
+
+
+def test_paired_advantage_uses_both_outcomes_and_keeps_the_value_targets():
+    # The two lanes have different terminal times. Unchanged decisions have
+    # zero difference and are absent from the compact list of alternatives.
+    trans = torch.zeros((2, 2, 5))
+    trans[0, 0, 1] = trans[0, 0, 4] = 1
+    trans[0, 1, 1] = 1
+    values = torch.zeros(2, 2, 2)
+    bootstrap = torch.zeros(2, 2)
+    bootstrap[1, 1] = torch.logit(torch.tensor(0.9))
+    rows = torch.tensor([0, 1, 3])
+    chances = torch.tensor([0.4, 0.75, 1.0])
+    cfg = small(win_mix=1.0, paired_mix=1.0, win_warmup=0)
+    actor, critic = targets(trans, values, bootstrap, cfg, 12, paired=(rows, chances))
+    _, ordinary = targets(trans, values, bootstrap, small(win_mix=1.0, win_warmup=0), 12)
+    diff = torch.tensor([0.60, -0.75, 0.0, -0.10])
+    torch.testing.assert_close(actor, (diff - diff.mean()) / diff.std(unbiased=False))
+    torch.testing.assert_close(critic, ordinary)
+    with pytest.raises(ValueError, match="paired"):
+        targets(trans, values, bootstrap, cfg, 12)
+
+
+def test_win_predictions_match_the_dual_critic_and_skip_the_action_head():
+    torch.manual_seed(4)
+    model = Policy()
+    x = torch.from_numpy(unpack(Batch([5, 7, 11]).observe())[:, META:])
+    with torch.no_grad():
+        model.value[-1].weight.normal_(std=0.1)
+        expected = model(x, dual=True)[1][:, 1].sigmoid()
+        calls = []
+        handle = model.key.register_forward_hook(lambda *args: calls.append(True))
+        actual = model.win_probability(x)
+        handle.remove()
+    torch.testing.assert_close(actual, expected)
+    assert not calls
+
+
+def test_paired_training_rollout_branches_once_per_changed_move(tmp_path):
+    cfg = small(win_mix=0.8, paired_mix=0.35, win_warmup=0)
+    trainer = Trainer(tmp_path / "paired", cfg, "cpu")
+    record = trainer.update()
+    assert 0 < record["alternatives"] < cfg.envs * cfg.horizon
+    assert record["step"] == cfg.envs * cfg.horizon
+    assert np.isfinite(record["kl"])

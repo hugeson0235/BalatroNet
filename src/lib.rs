@@ -41,6 +41,9 @@ fn spec(seed: &str) -> RunSpec {
 
 type Episode = (u64, Vec<u16>);
 
+type PairedStep<'py> = (Bound<'py, PyByteArray>, Vec<usize>, Bound<'py, PyByteArray>);
+
+#[derive(Clone)]
 struct Lane {
     env: GymEnv,
     start: u64,
@@ -280,6 +283,50 @@ impl Batch {
         })
         .map_err(PyRuntimeError::new_err)?;
         Ok(self.observe(py))
+    }
+
+    /// Commit both training samples before revealing either outcome. Only the
+    /// first move changes the run, including its action sampler and replay log.
+    /// For different moves, return a single extra transition from a temporary
+    /// copy. Identical moves have zero difference and need no extra work.
+    fn paired_step<'py>(
+        &mut self,
+        py: Python<'py>,
+        choices: Vec<[usize; 2]>,
+    ) -> PyResult<PairedStep<'py>> {
+        if !self.auto {
+            return Err(PyValueError::new_err(
+                "Only training lanes support paired steps",
+            ));
+        }
+        if choices.len() != self.lanes.len()
+            || choices
+                .iter()
+                .zip(&self.lanes)
+                .any(|(&[a, b], lane)| a >= lane.n || b >= lane.n)
+        {
+            return Err(PyValueError::new_err("Two legal moves per lane required"));
+        }
+        let changed: Vec<_> = choices
+            .iter()
+            .enumerate()
+            .filter_map(|(i, [a, b])| (a != b).then_some(i))
+            .collect();
+        let mut alternatives = vec![0f32; changed.len() * ROW];
+        py.detach(|| {
+            self.pool.install(|| {
+                changed
+                    .par_iter()
+                    .zip(alternatives.par_chunks_mut(ROW))
+                    .try_for_each(|(&i, row)| {
+                        self.lanes[i].clone().transition(choices[i][1], row, false)
+                    })
+            })
+        })
+        .map_err(PyRuntimeError::new_err)?;
+        let primary = self.step(py, choices.iter().map(|c| c[0]).collect())?;
+        let other = PyByteArray::new(py, bytemuck::cast_slice(&alternatives));
+        Ok((primary, changed, other))
     }
 
     fn episodes(&self) -> PyResult<Vec<Episode>> {

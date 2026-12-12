@@ -189,7 +189,7 @@ fn effects(gs: &GameState) -> Vec<&Card> {
 /// The player saw this lineup before Amber Acorn shuffled it. Remember only
 /// the previously active effects, in their old order, as a score estimate.
 /// No entry is associated with a position among the face-down Jokers.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Memory {
     count: usize,
     before: Vec<Card>,

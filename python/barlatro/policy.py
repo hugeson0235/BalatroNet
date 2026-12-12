@@ -93,8 +93,7 @@ class Policy(nn.Module):
         )
         return self.score(self.key(action) + context).squeeze(-1)
 
-    def forward(self, x: Tensor, *, dual: bool = False) -> tuple[Tensor, Tensor]:
-        """Return action logits and reward value, optionally including a win logit."""
+    def _encode(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
         state, moves = split(x)
         legal = moves[:, :, 0] > 0
         ids = self.item(state[:, 614:636].long())
@@ -133,7 +132,16 @@ class Policy(nn.Module):
             ),
             1,
         )
-        h = self.state(features)
+        return self.state(features), moves, continuous, legal
+
+    def win_probability(self, x: Tensor) -> Tensor:
+        """Evaluate afterstates during training, without computing action scores."""
+        h, _, _, _ = self._encode(x)
+        return self.value(h).float()[:, 1].sigmoid()
+
+    def forward(self, x: Tensor, *, dual: bool = False) -> tuple[Tensor, Tensor]:
+        """Return action logits and reward value, optionally including a win logit."""
+        h, moves, continuous, legal = self._encode(x)
         context = self.query(h)
         if torch.is_grad_enabled() or (x.device.type == "cpu" and x.size(0) >= 32):
             # Skip padded slots during PPO updates and large CPU evaluations.

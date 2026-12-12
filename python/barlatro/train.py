@@ -40,6 +40,7 @@ class Settings:
     target_kl: float = 0.018
     win_bonus: float = 0.0
     win_mix: float = 0.0
+    paired_mix: float = 0.0
     win_lambda: float = 0.98
     win_warmup: int = 64
     score_win_weight: float = 8.0
@@ -67,6 +68,8 @@ class Settings:
             raise ValueError("Settings must be finite")
         if not (0 <= self.win_mix <= 1 and 0 <= self.win_lambda <= 1 and self.win_warmup >= 0):
             raise ValueError("Invalid win advantage settings")
+        if not 0 <= self.paired_mix <= 1 or (self.paired_mix and not self.win_mix):
+            raise ValueError("A paired mix in (0, 1] requires a win critic")
         if self.win_bonus < 0 or self.score_win_weight < 0:
             raise ValueError("Win weights must be nonnegative")
         if self.envs * self.horizon % self.minibatch:
@@ -101,7 +104,13 @@ def normalize(x: Tensor) -> Tensor:
 
 
 def targets(
-    trans: Tensor, values: Tensor, bootstrap: Tensor, cfg: Settings, update: int
+    trans: Tensor,
+    values: Tensor,
+    bootstrap: Tensor,
+    cfg: Settings,
+    update: int,
+    *,
+    paired: tuple[Tensor, Tensor] | None = None,
 ) -> tuple[Tensor, Tensor]:
     """Normalize advantages separately to avoid dependence on the reward units.
 
@@ -120,7 +129,20 @@ def targets(
         win = gae(trans[:, :, 4], done, probs, bootstrap[:, 1].sigmoid(), 1.0, cfg.win_lambda)
         win_return = (win + probs).clamp(0.0, 1.0)
         blend = cfg.win_mix * min(1.0, (update + 1) / max(1, cfg.win_warmup))
-        actor = normalize((1.0 - blend) * actor + blend * normalize(win))
+        win_advantage = normalize(win)
+        if cfg.paired_mix:
+            if paired is None:
+                raise ValueError("Missing paired transitions")
+            # Both samples are independent given the same state. The second
+            # one-step forecast acts as an action-independent baseline. A
+            # repeated move has an exactly zero difference on this deal.
+            rows, alternative = paired
+            following = torch.cat((probs[1:], bootstrap[None, :, 1].sigmoid()))
+            main = torch.where(done > 0, trans[:, :, 4], following)
+            diff = torch.zeros_like(main)
+            diff.view(-1)[rows] = main.flatten()[rows] - alternative
+            win_advantage = torch.lerp(win_advantage, normalize(diff), cfg.paired_mix)
+        actor = normalize((1.0 - blend) * actor + blend * win_advantage)
     return actor.flatten(), torch.stack((a + reward_value, win_return), -1).flatten(0, 1)
 
 
@@ -232,6 +254,9 @@ class Trainer:
     def _act(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         logits, value = self.model(x, dual=True)
         actions, lp = sample(logits)
+        if self.cfg.paired_mix:
+            noise = torch.empty_like(logits).exponential_().log_()
+            actions = torch.stack((actions, (logits - noise).argmax(1)), dim=1)
         return actions, lp, value
 
     def _graph_actions(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor]:
@@ -256,21 +281,46 @@ class Trainer:
         self.graph.replay()
         return self.graph_output
 
+    def _alternatives(self, indices: list[int], parts: list[np.ndarray]) -> tuple[Tensor, Tensor]:
+        rows = torch.tensor(indices, dtype=torch.long, device=self.device)
+        if not indices:
+            return rows, self.v.new_empty(0)
+        # Evaluate the temporary outcomes with frozen weights, in large batches.
+        all_rows = torch.from_numpy(np.concatenate(parts))
+        outcomes = []
+        for batch in all_rows.split(self.cfg.minibatch):
+            events = batch.to(self.device)
+            probs = self.model.win_probability(events[:, META:])
+            outcomes.append(torch.where(events[:, 1] > 0, events[:, 4], probs))
+        return rows, torch.cat(outcomes)
+
     @torch.no_grad()
     def rollout(self):
         cfg = self.cfg
         act = self._graph_actions if cfg.cuda_graph and self.device.type == "cuda" else self._act
+        changed: list[int] = []
+        alternative: list[np.ndarray] = []
         for t in range(cfg.horizon):
             self.x[t].copy_(torch.from_numpy(self.frame[:, META:]))
             actions, self.lp[t], self.v[t] = act(self.x[t])
-            self.actions[t].copy_(actions)
-            self.frame = unpack(self.sim.step(actions.tolist()))
+            if cfg.paired_mix:
+                self.actions[t].copy_(actions[:, 0])
+                main, lanes, other = self.sim.paired_step(actions.tolist())
+                self.frame = unpack(main)
+                if lanes:
+                    changed.extend(t * cfg.envs + i for i in lanes)
+                    alternative.append(unpack(other))
+            else:
+                self.actions[t].copy_(actions)
+                self.frame = unpack(self.sim.step(actions.tolist()))
             self.transitions[t] = self.frame[:, :META]
         bootstrap = self.model(torch.from_numpy(self.frame[:, META:]).to(self.device), dual=True)[1]
         if cfg.win_bonus:
             self.transitions[:, :, 0] += cfg.win_bonus * self.transitions[:, :, 4]
         trans = torch.as_tensor(self.transitions[:, :, :5], device=self.device)
-        return targets(trans, self.v, bootstrap, cfg, self.update_count)
+        self.alternatives = len(changed)
+        paired = self._alternatives(changed, alternative) if cfg.paired_mix else None
+        return targets(trans, self.v, bootstrap, cfg, self.update_count, paired=paired)
 
     def optimize(self, advantages, returns):
         cfg = self.cfg
@@ -342,6 +392,7 @@ class Trainer:
             "train",
             seconds=end - start,
             rollout_seconds=middle - start,
+            alternatives=self.alternatives,
             steps_per_second=n / (end - start),
             episodes=len(terminal),
             blinds=float(terminal[:, 2].mean()) if len(terminal) else None,

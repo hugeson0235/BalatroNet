@@ -220,3 +220,44 @@ def test_shop_forecasts_the_next_blind_select_screen(skip_first):
         if visits == {0, 1, 2}:
             break
     assert visits == {0, 1, 2}
+
+
+def test_paired_training_uses_the_same_pre_move_state_and_keeps_the_main_episode():
+    seeds = [72, 91, 53, 11, 50]
+    primary = Batch(seeds, threads=1, max_steps=57)
+    paired = Batch(seeds, threads=2, max_steps=57)
+    rng = np.random.default_rng(445)
+    seen = 0
+    for step in range(62):
+        # A fresh copy of the primary episode provides an independent reference.
+        other = Batch(seeds, auto=True, threads=1, max_steps=57, episodes=primary.episodes())
+        choices = [
+            rng.integers(len(primary.action_indices(i)), size=2).tolist() for i in range(len(seeds))
+        ]
+        expected = primary.step([a for a, _ in choices])
+        alternative = unpack(other.step([b for _, b in choices]))
+        actual, rows, counter = paired.paired_step(choices)
+        assert actual == expected
+        assert primary.episodes() == paired.episodes()
+        assert rows == [i for i, (a, b) in enumerate(choices) if a != b]
+        obs = unpack(counter)
+        seen += len(rows)
+        np.testing.assert_array_equal(obs[:, :META], alternative[rows, :META])
+        live = obs[:, 1] == 0
+        np.testing.assert_array_equal(obs[live], alternative[rows][live])
+    assert seen > 0
+
+
+def test_paired_training_handles_identical_choices_and_rejects_illegal_ones():
+    evaluation = Batch([12, 17], auto=False)
+    with pytest.raises(ValueError, match="training"):
+        evaluation.paired_step([[0, 1], [1, 1]])
+    batch = Batch([12, 17])
+    initial = batch.observe()
+    for choices in ([[0, 1]], [[3, 0], [0, 0]], [[0, 0], [0, 5]]):
+        with pytest.raises(ValueError):
+            batch.paired_step(choices)
+        assert batch.observe() == initial
+    main, changed, other = batch.paired_step([[0, 0], [0, 0]])
+    assert main == evaluation.step([0, 0])
+    assert changed == [] and unpack(other).shape == (0, META + STATE + OPTIONS * WIDTH)
