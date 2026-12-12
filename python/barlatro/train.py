@@ -16,6 +16,7 @@ from .sample import groups, rows
 
 @dataclass(frozen=True)
 class Settings:
+    reward: str = "blind"
     seed: int = 1600042
     envs: int = 240
     horizon: int = 128
@@ -32,6 +33,8 @@ class Settings:
     threads: int = 3
 
     def __post_init__(self):
+        if self.reward not in ("blind", "ante"):
+            raise ValueError("Choose one reward objective, blind or ante")
         if self.envs <= 0 or self.envs % 120:
             raise ValueError("Use a positive multiple of 120 lanes for equal coverage")
         if (
@@ -47,6 +50,12 @@ class Settings:
             and self.target_kl > 0
         ):
             raise ValueError("Invalid optimization parameters")
+
+
+def reward_events(metadata, objective):
+    """Select one first-clear signal. A boss never pays two points."""
+    index = {"blind": n.FIRST_BLIND, "ante": n.FIRST_ANTE}[objective]
+    return metadata[..., index]
 
 
 def advantages(reward, done, value, lam, discount=1.0):
@@ -68,6 +77,7 @@ class Trainer:
         self.rng = np.random.default_rng(cfg.seed)
         torch.manual_seed(cfg.seed)
         self.net = Policy().to(self.device)
+        self.net.reward = cfg.reward
         self.lr = cfg.learning_rate
         self.optim = torch.optim.Adam(
             self.net.parameters(), lr=self.lr, eps=1e-5, fused=self.device.type == "cuda"
@@ -122,7 +132,8 @@ class Trainer:
         metadata = np.stack(transitions)
         final = self.net.encode(torch.as_tensor(self.frame[:, n.META :], device=self.device))[2]
         values = np.stack([s.values for s in samples] + [final.cpu().numpy()])
-        adv = advantages(metadata[:, :, 0], metadata[:, :, 1], values, c.gae_lambda, c.discount)
+        reward = reward_events(metadata, c.reward)
+        adv = advantages(reward, metadata[:, :, 1], values, c.gae_lambda, c.discount)
         targets = (adv + values[:-1]).ravel()
         normalized = (adv.ravel() - adv.mean()) / (adv.std() + 1e-6)
         stats = metadata.reshape(-1, n.META)
@@ -137,8 +148,12 @@ class Trainer:
             "episodes": len(done),
             "wins": int(done[:, 4].sum()),
             "win_events": int(stats[:, 8].sum()),
-            "blinds": int(stats[:, 0].sum()),
-            "bosses": int(stats[:, 7].sum()),
+            "blinds": int(stats[:, 12].sum()),
+            "bosses": int(stats[:, 13].sum()),
+            "unique_blinds": int(stats[:, n.FIRST_BLIND].sum()),
+            "unique_antes": int(stats[:, n.FIRST_ANTE].sum()),
+            "mean_unique_blinds": float(done[:, 10].mean()) if len(done) else None,
+            "mean_unique_antes": float(done[:, 11].mean()) if len(done) else None,
             "truncated": int(stats[:, 6].sum()),
             "mean_blinds": float(done[:, 2].mean()) if len(done) else None,
             "mean_ante": float(done[:, 3].mean()) if len(done) else None,
@@ -146,7 +161,7 @@ class Trainer:
             "mean_steps": float(done[:, 5].mean()) if len(done) else None,
             "targets": float(counts.mean()),
             "actions": np.bincount(kinds, minlength=n.KINDS).tolist(),
-            "reward": float(stats[:, 0].sum()),
+            "reward": float(reward.sum()),
             "adv_std": float(adv.std()),
         }
         # Chip prediction is an auxiliary task on observed data. It is never used
@@ -168,23 +183,32 @@ class Trainer:
         def tensor(x):
             return torch.as_tensor(x, device=self.device)
 
-        states, kinds, features, arrays = map(tensor, (states, kinds, features, arrays))
-        starts = np.cumsum(counts) - counts
+        states, kinds, arrays = map(tensor, (states, kinds, arrays))
+        # Packed CPU groups share the same immutable input across epochs.
+        packed = self.net.use_cpu_kernel and not torch.is_autocast_enabled("cpu")
+        if packed:
+            table = n.TargetTable(features.tobytes(), counts.tolist(), choices.tolist())
+        else:
+            features = tensor(features)
+            starts = np.cumsum(counts) - counts
         rows = len(counts)
         metrics = []
         for _ in range(c.epochs):
             order = self.rng.permutation(rows).reshape(-1, c.minibatch)
             for ix in order:
-                local, owner = groups(counts[ix])
-                select = np.arange(len(owner)) + (starts[ix] - local)[owner]
-                picks = tensor(local + choices[ix])
                 idx = tensor(ix)
+                if packed:
+                    inputs = {"packed": (table, ix)}
+                else:
+                    local, owner = groups(counts[ix])
+                    select = np.arange(len(owner)) + (starts[ix] - local)[owner]
+                    inputs = {
+                        "features": features.index_select(0, tensor(select)),
+                        "owner": tensor(owner),
+                        "picks": tensor(local + choices[ix]),
+                    }
                 lp, entropy, v, pred = self.net.loss_inputs(
-                    states.index_select(0, idx),
-                    kinds.index_select(0, idx),
-                    features.index_select(0, tensor(select)),
-                    tensor(owner),
-                    picks,
+                    states.index_select(0, idx), kinds.index_select(0, idx), **inputs
                 )
                 old, adv, returns, logchips = arrays.index_select(0, idx).unbind(1)
                 change = lp - old
@@ -331,7 +355,7 @@ def main(argv=None):
                 json.dumps(tr.record("validation", first_seed=a.validation_start, **outcome)),
                 flush=True,
             )
-            rank = outcome["wins"], outcome["mean_blinds"], outcome["mean_ante"]
+            rank = outcome["wins"], outcome["mean_unique_blinds"], outcome["mean_ante"]
             if best is None or rank > best:
                 best = rank
                 shutil.copyfile(tr.out / "latest.npz", tr.out / "best.npz")

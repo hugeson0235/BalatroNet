@@ -78,39 +78,30 @@ class Policy(nn.Module):
         logits = (chosen.index_select(0, owner) * encoded).sum(1).float()
         return encoded, logits
 
-    def _group_scores(self, context, kinds, features, owner, picks=None):
-        """Each segment holds all targets for one type, grouped in batch order."""
-        if self.use_cpu_kernel and not torch.is_autocast_enabled("cpu"):
-            from .cpu import target_scores
-
-            return target_scores(
-                self._queries(context, kinds),
-                self.project,
-                self.item,
-                features,
-                torch.bincount(owner, minlength=len(kinds)),
-                picks,
-            )
-        x, scores = self.scores(context, kinds, features, owner)
-        selected = x.index_select(0, picks) if picks is not None else None
-        return selected, scores
-
-    def loss_inputs(self, obs, kinds, features, owner, picks):
+    def loss_inputs(self, obs, kinds, features=None, owner=None, picks=None, *, packed=None):
         """Joint log probability, entropy estimate, value and learned chip prediction."""
         h, logits, v = self.encode(obs)
         types = logits.log_softmax(1)
         kind_logp = types.gather(1, kinds[:, None]).squeeze(1)
         kind_entropy = -(types.exp() * types).sum(1)
-        x, scores = self._group_scores(h, kinds, features, owner, picks)
-        # A stable segmented log-softmax, with one segment per sampled type.
-        zeros = torch.zeros_like(v)
-        high = zeros.scatter_reduce(0, owner, scores.detach(), "amax", include_self=False)
-        z = scores - high.index_select(0, owner)
-        e = z.exp()
-        total = zeros.scatter_add(0, owner, e)
-        log_z = total.log()
-        target_logp = z.index_select(0, picks) - log_z
-        target_entropy = log_z - zeros.scatter_add(0, owner, z * e) / total
+        if packed is not None:
+            from .cpu import train_targets
+
+            x, target_logp, target_entropy = train_targets(
+                self._queries(h, kinds), self.project, self.item, *packed
+            )
+        else:
+            encoded, scores = self.scores(h, kinds, features, owner)
+            x = encoded.index_select(0, picks)
+            # A stable segmented log-softmax, with one segment per sampled type.
+            zeros = torch.zeros_like(v)
+            high = zeros.scatter_reduce(0, owner, scores.detach(), "amax", include_self=False)
+            z = scores - high.index_select(0, owner)
+            e = z.exp()
+            total = zeros.scatter_add(0, owner, e)
+            log_z = total.log()
+            target_logp = z.index_select(0, picks) - log_z
+            target_entropy = log_z - zeros.scatter_add(0, owner, z * e) / total
         chip_input = torch.cat((h, x), 1)
         prediction = self.chips(chip_input).squeeze(1).float()
         return kind_logp + target_logp, kind_entropy + target_entropy, v, prediction
@@ -135,12 +126,20 @@ def act(net, env, frame, uniforms):
     counts, buf = env.targets(kinds.tolist())
     features = np.frombuffer(buf, np.uint8).reshape(-1, n.WIDTH)
     start, owner = groups(counts)
-    _, scores = net._group_scores(
-        h,
-        torch.as_tensor(kinds, device=device),
-        torch.as_tensor(features, device=device),
-        torch.as_tensor(owner, device=device),
-    )
+    kinds_tensor = torch.as_tensor(kinds, device=device)
+    if net.use_cpu_kernel and not torch.is_autocast_enabled("cpu"):
+        from .cpu import target_scores
+
+        scores = target_scores(
+            net._queries(h, kinds_tensor), net.project, net.item, features, counts
+        )
+    else:
+        _, scores = net.scores(
+            h,
+            kinds_tensor,
+            torch.as_tensor(features, device=device),
+            torch.as_tensor(owner, device=device),
+        )
     choices, conditional = draw(scores.cpu().numpy(), start, owner, uniforms[1])
     return Sample(
         kinds, np.asarray(counts), choices, features, values.cpu().numpy(), logp + conditional

@@ -15,6 +15,8 @@ def verify(path):
     decisions = 0
     wins = 0
     blinds = 0
+    unique_blinds = 0
+    unique_antes = 0
     with Path(path).open() as f:
         for line_no, line in enumerate(f, 1):
             x = json.loads(line)
@@ -35,39 +37,62 @@ def verify(path):
                     None,
                     None,
                 )
-                running[seed] = (g, x["game"])
-            env, pair = running[seed]
+                running[seed] = (g, x["game"], x["objective"], set())
+            env, pair, objective, credited = running[seed]
             decision = x["type"], x["entity"], x["cards"]
             state = env.state()
             if (
                 x["game"] != pair
                 or env.episode_length + 1 != x["step"]
                 or x["phase"] != state[0]
+                or x["slot"] != state[1]
+                or x["objective"] != objective
+                or objective not in ("blind", "ante")
                 or x["ante"] != state[4][0]
                 or x["dollars"] != state[4][2]
                 or not env.offers(*decision)
             ):
                 raise ValueError(f"State or legality mismatch at line {line_no}")
-            _, r, done, cut, available, _, unsupported, refused = env.step_factored(*decision)
+            _, _, done, cut, available, _, unsupported, refused = env.step_factored(*decision)
             stalled = not (done or cut) and not available
+            # Reconstruct credit independently from the upstream state and phase transition.
+            cleared = state[0] == "selecting_hand" and env.state()[0] == "round_eval"
+            key = state[4][0], state[1]
+            first = cleared and key not in credited
+            if cleared:
+                credited.add(key)
+            new_ante = first and state[1] == "Boss"
+            expected = first if objective == "blind" else new_ante
             if (
                 unsupported
                 or refused
-                or x["reward"] != max(0.0, r)
+                or x["cleared"] != cleared
+                or x["first_blind"] != first
+                or x["first_ante"] != new_ante
+                or x["reward"] != float(expected)
                 or x["done"] != (done or cut or stalled)
                 or x["won"] != env.episode_won
                 or x["truncated"] != (cut or stalled)
             ):
                 raise ValueError(f"Transition mismatch at line {line_no}")
             decisions += 1
-            blinds += int(r > 0)
+            blinds += int(cleared)
+            unique_blinds += int(first)
+            unique_antes += int(new_ante)
             if x["done"]:
                 wins += int(env.episode_won)
                 complete.add(seed)
                 del running[seed]
     if running or not complete:
         raise ValueError("Incomplete trace")
-    return {"games": len(complete), "decisions": decisions, "blinds": blinds, "wins": wins}
+    return {
+        "games": len(complete),
+        "decisions": decisions,
+        "blinds": blinds,
+        "wins": wins,
+        "unique_blinds": unique_blinds,
+        "unique_antes": unique_antes,
+    }
 
 
 def main():

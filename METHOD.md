@@ -1,6 +1,6 @@
 # How baRLatro learns
 
-The agent learns from its own games in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). A single PyTorch policy plays all 15 decks at all eight stakes. There is no other player to imitate. The agent starts from random weights with an empty Adam optimizer and newly dealt games. No teacher games, opening book, hand recommendations or Joker rankings are loaded.
+The agent learns from its own games in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). Each of two PyTorch policies plays all 15 decks at all eight stakes. There is no other player to imitate. The agent starts from random weights with an empty Adam optimizer and newly dealt games. No teacher games, opening book, hand recommendations or Joker rankings are loaded.
 
 ## One update in plain language
 
@@ -24,13 +24,36 @@ Section 5 of the [original PPO paper](https://arxiv.org/abs/1707.06347) describe
 
 For a small numerical example, suppose the critic predicted 0.60 points before a move. The agent earns no immediate reward, but the next state's predicted return is 0.70. With a 0.99 discount the one-step surprise is $0 + 0.99 \times 0.70 - 0.60 = 0.093$. If the next step has an estimated advantage of 0.20, GAE adds $0.99 \times 0.95 \times 0.20$. The resulting advantage is about 0.2811. This estimate affects the update. The game still gave zero immediate reward.
 
-## What the agent is trying to do
+## How the two rewards work
 
-The simulator reports an event each time a blind is beaten. Each such event earns one point. Every other decision earns zero, including skipping a blind, rearranging cards, shopping and losing. Chips help to clear a blind but do not directly enter the reward. A clear in endless mode is worth exactly as much as an earlier clear. This objective rewards sustained progress. It does not directly maximize the percentage of runs that win.
+The policies are trained separately. Each starts with the same randomly initialized weights and an empty optimizer. They see the same first games and consume the same initial stream of sampling uniforms. They can follow different trajectories as soon as the updates change their probabilities. No gradients or experience are shared.
 
-Winning is a separate measurement. With `end_on_win=False`, Jackdaw marks a win when the Ante 8 boss is beaten and continues into Ante 9. The first win event is counted once per game. Subsequent clears can still earn points. Losing later does not reverse the win. The simulator's game-over signal ends the episode. If the engine reports an unsupported transition or no legal moves remain, we count that separately as a truncation. No turn limit, consecutive swap limit or forced escape action is used.
+For every game we maintain a set of cleared slots. The key is the ante number immediately **before** the clear and the slot Small, Big or Boss. Jackdaw reports a clear when a hand finishes the round and the game enters round evaluation. On a clear we test for membership and then insert the key. A skipped blind never enters the set.
 
-**Why we changed the reward.** In a preliminary trial Jackdaw's built-in progress reward subtracted a point on losing before a win. With temporal discounting, an agent about to lose could make a negative reward smaller simply by waiting. In one trial repeated rearrangements came to dominate the sampled decisions. Counting only clears removes the return for delaying a loss. We kept every legal rearrangement available.
+- The **blind policy** receives one point if the slot was new.
+- The **ante policy** receives one point if the slot was new and it was the Boss. A distinct boss slot is exactly one completed ante.
+- Other decisions have reward zero. This includes the second clear of a slot, new hands within an unfinished round, purchases, skips and losses.
+
+For example, consider the following sequence. Each column describes the reward that its policy would receive if it took the same actions.
+
+| Event | Blind reward | Ante reward |
+|---|---:|---:|
+| Clear Small on Ante 2 | 1 | 0 |
+| Skip Big on Ante 2 | 0 | 0 |
+| Beat Boss on Ante 2 and enter Ante 3 | 1 | 1 |
+| Redeem Hieroglyph and return to Ante 2 | 0 | 0 |
+| Clear Small again on Ante 2 | 0 | 0 |
+| Clear Big for the first time on Ante 2 | 1 | 0 |
+| Beat another Boss on Ante 2 | 0 | 0 |
+| Beat the Ante 3 Boss for the first time | 1 | 1 |
+
+Petroglyph behaves identically for credit. Neither voucher erases a clear. Replacing a boss, rerolling it or buying items leaves the record intact. An ante below one is tracked by its actual number. No threshold based on the highest ante or the last round is used. This matters when a previously skipped slot is still available to earn its first point.
+
+Each game has its own record. The simulator reconstructs it from the actions of a saved game and checks the reconstructed records against a SHA-256 digest. A new episode clears the record. The credited keys and both reward events are excluded from the observation, so the two policies receive the same type of input. The policy has no separate memory of which slots were previously paid.
+
+The Ante 8 boss marks a win. With `end_on_win=False`, play continues into endless mode, with the same first-clear rule. The win counts once per game even if the agent loses later. A simulator truncation or an empty legal action set is reported as a truncation. Training adds no limit on turns, swaps or free moves.
+
+A point for a Small blind gives the first agent feedback within a round. The second policy may play many games before its first reward. Both can improve or regress. We keep the learning settings fixed and compare their behavior in common units.
 
 ## How we distribute the experience
 
@@ -66,7 +89,7 @@ The baseline samples a legal type uniformly, then a legal target uniformly. This
 
 ## What is learned
 
-The initial network has **309,359 trainable parameters**. The state encoder combines numeric observations, the legal-type mask, a blind embedding and pooled item embeddings for four inventory zones. It uses fully connected layers with 192 and 128 units, layer normalization and SiLU activations. The policy predicts the action-type scores and a 32-dimensional query per type. The target encoder combines 62 numeric features with a learned item embedding. The critic estimates the future return $V(s)$ from the same state representation.
+Each network has **309,359 trainable parameters**. The state encoder combines numeric observations, the legal-type mask, a blind embedding and pooled item embeddings for four inventory zones. It uses fully connected layers with 192 and 128 units, layer normalization and SiLU activations. The policy predicts the action-type scores and a 32-dimensional query per type. The target encoder combines 62 numeric features with a learned item embedding. The critic estimates the future return $V(s)$ from the same state representation.
 
 An auxiliary output learns to predict $\log(1+\text{chips gained})/5$ using the context and the target actually chosen. This teaches the shared representation about game outcomes, even on failed rounds. It sees one observed outcome per decision. We never simulate unchosen moves to provide labels. The prediction itself is unused when selecting an action, computing the return or deciding whether the player has won.
 
@@ -110,7 +133,7 @@ The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
 | Value, chip prediction and entropy coefficients | 0.5, 0.25, 0.002 |
 | Maximum gradient norm | 1 |
 
-With $\gamma=0.99$, a blind cleared 69 decisions later has about half the weight of an immediate clear. A clear 100 decisions later has about 37% of that weight. This factor applies to every decision, including shopping and rearrangements. Timing matters even though there is no per-move penalty. It can undervalue investments that pay off late. The choice of $\lambda$ governs the tradeoff between observed outcomes and bootstrapped estimates, a separate decision from the discount.
+With $\gamma=0.99$, a new reward earned 69 decisions later has about half the weight of an immediate clear. A reward 100 decisions later has about 37% of that weight. This factor applies to every decision, including shopping and rearrangements. Timing matters even though there is no per-move penalty. It can undervalue investments that pay off late. The choice of $\lambda$ governs the tradeoff between observed outcomes and bootstrapped estimates, a separate decision from the discount.
 
 The loss adds mean squared errors for returns and chip prediction and subtracts an entropy bonus for exploration. Entropy is computed over legal types and the target distribution of the sampled type. An epoch with mean approximate KL above twice the target ends the optimization pass. The learning rate adapts to the observed divergence. Every run records its own actual settings.
 
@@ -122,22 +145,18 @@ The scorer uses the exact zeros of the input features to skip multiplications by
 
 ## Evaluation and reproducibility
 
-The agent samples from its learned distributions during evaluation. Always choosing the most probable move could leave it sorting indefinitely. Each game uses a separate deterministic stream keyed by seed and decision number. Model arithmetic can still differ slightly across devices and PyTorch versions. We preserve game-level outcomes and support exact replay of recorded factored moves in the upstream Jackdaw extension.
+Training counts decisions equally per pair. Evaluation assigns an equal number of game seeds to each pair. We compare the policies at the same update to keep decision counts equal. The random baseline samples a legal action type and then a legal target uniformly.
 
-A checkpoint for inference stores the policy parameters and configuration. A training checkpoint also stores both Adam moments, optimizer steps, learning rate, the NumPy generator state, per-lane episode counters and all moves of unfinished games. On restore, the simulator replays each unfinished episode and checks a SHA-256 digest of the resulting observations. The current trainer uses no stochastic PyTorch layers. Policy sampling and minibatch shuffling both use the saved NumPy generator. The CPU test compares every parameter after one more update on both sides of a save and restore.
+| Purpose | First seed | Games per pair |
+|---|---:|---:|
+| Quick progress checks | 23,000,000 | 4 |
+| Larger comparisons during training | 24,000,000 | 100 |
+| Final held-out comparison | 38,000,000 | 1,000 |
 
-Validation starts at seed 23,000,000. The final comparison uses disjoint seeds starting at 38,000,000. It reports wins, blinds, ante reached, game length and interruptions. A win percentage always uses whole games as the denominator. The 95% Wilson intervals summarize uncertainty from the number of games, without accounting for variation between independently trained policies.
+The sample sizes above are the targets for completed-game evaluations. Every report states how many games finished. Slow behavior such as repeated sorting is itself an outcome. We also measure how often games advance and how many first clears occur per fixed number of training decisions. A training update that ends during a long game never awards a win, a loss or a fresh set of rewards just because the update finished.
 
-## Scaling experiment
+The agent samples from its learned probabilities during evaluation. Each game uses a deterministic stream keyed by seed and decision number (stream 85307). Small floating-point differences between devices and versions can change trajectories. The trace verifier independently replays the selected moves in Jackdaw and rebuilds the reward record from pre-action ante numbers and slots.
 
-This run holds the learning settings fixed while increasing the number of decisions. Measurements use three disjoint sets of game seeds and the same action sampling stream (85307). Games are assigned cyclically to all 120 deck and stake pairs. No evaluation transitions enter the training batches.
+A model stores its weights, reward objective and configuration. A training snapshot also contains Adam moments, optimizer steps, learning rate, NumPy generator state, episode counters and actions of unfinished games. The trainer replays every unfinished game and verifies digests of both observations and reward histories before continuing. The current network has no stochastic PyTorch layers. Sampling and minibatch shuffling use the saved NumPy generator.
 
-| Purpose | First seed | Games per pair | Total games per policy |
-|---|---:|---:|---:|
-| Frequent progress checks | 23,000,000 | 4 | 480 |
-| Compare saved checkpoints | 24,000,000 | 100 | 12,000 |
-| Final comparison against random play | 38,000,000 | 1,000 | 120,000 |
-
-A few extra wins can move the result considerably in 480 games. To limit that noise, the larger comparison includes the checkpoints at 64, 128, 256 and successive doublings in updates, plus the final snapshot. It also includes the best progress check by wins, the one with the highest mean blinds and the end of the best eight consecutive checks by total wins. Duplicates count once. We use mean blinds, then mean ante, to break ties in wins. The checkpoint with the most wins on the 12,000 comparison games is selected using the same tiebreakers. The final test set is reserved for the selected policy and a random legal policy. Both receive the same seeds.
-
-Evaluation records wins once per game, total blinds cleared including endless mode, highest ante reached, decisions taken and any truncations. A zero win count in a sample gives an upper bound on plausible win rates. It cannot establish that the policy is incapable of winning.
+We report distinct blinds cleared and distinct antes completed alongside raw clears, maximum ante reached, wins, decisions and interruptions. Ante reached and antes completed differ. A game lost to the Ante 4 boss normally reached Ante 4 and completed three antes. A 95% Wilson interval describes finite-sample uncertainty in a win fraction. It does not measure variation between independently initialized training runs.

@@ -14,18 +14,23 @@ from . import _native as n
 from .policy import Policy
 from .sample import rows
 
-SCHEMA = "barlatro-full-2"
+SCHEMA = "barlatro-first-clear-1"
 RULES = {
     "action_version": n.ACTION_VERSION,
     "end_on_win": False,
     "max_free_moves": None,
-    "reward": "blinds_cleared",
+    "credit": "once_per_ante_number_and_blind_slot",
     "all_targets": True,
 }
 
 
 def observation_id(tr):
     return hashlib.sha256(tr.frame[:, n.META :].tobytes()).hexdigest()
+
+
+def credit_id(tr):
+    keys = json.dumps(tr.sim.credited(), separators=(",", ":")).encode()
+    return hashlib.sha256(keys).hexdigest()
 
 
 def write(path, info, arrays):
@@ -53,6 +58,7 @@ def save(tr):
         rng=tr.rng.bit_generator.state,
         episodes=tr.sim.episodes(),
         observation=observation_id(tr),
+        credited=credit_id(tr),
     )
     for name, param in tr.net.named_parameters():
         for key, value in tr.optim.state.get(param, {}).items():
@@ -64,6 +70,8 @@ def metadata(data):
     info = json.loads(data["manifest"].tobytes())
     if info.get("schema") != SCHEMA or info.get("rules") != RULES:
         raise ValueError("Incompatible model or environment")
+    if info.get("settings", {}).get("reward") not in ("blind", "ante"):
+        raise ValueError("Missing or invalid reward objective")
     return info
 
 
@@ -80,8 +88,9 @@ def weights(net, data):
 
 def load(path, device="cpu"):
     with np.load(Path(path), allow_pickle=False) as data:
-        metadata(data)
+        info = metadata(data)
         net = Policy()
+        net.reward = info["settings"]["reward"]
         weights(net, data)
         return net.to(device).eval()
 
@@ -106,6 +115,8 @@ def resume(cls, path, out, device, threads):
         tr.frame = rows(tr.sim.observe())
         if observation_id(tr) != info["observation"]:
             raise ValueError("Replay mismatch in saved games")
+        if credit_id(tr) != info["credited"]:
+            raise ValueError("Replay mismatch in first-clear accounting")
         tr.lr = info["lr"]
         if not 0 < tr.lr <= tr.cfg.learning_rate:
             raise ValueError("Invalid learning rate")

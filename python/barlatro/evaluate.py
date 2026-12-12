@@ -25,6 +25,7 @@ def evaluate(
 ):
     if count < 1 or batch < 1 or start < 0:
         raise ValueError("Expected a positive game and batch count with a non-negative seed")
+    objective = getattr(net, "reward", "blind")
     outcomes = [None] * count
     if net is not None:
         from .policy import act
@@ -62,7 +63,13 @@ def evaluate(
                             game=games[i],
                             step=step,
                             **item,
-                            reward=float(obs[i, 0]),
+                            objective=objective,
+                            reward=float(
+                                obs[i, n.FIRST_ANTE if objective == "ante" else n.FIRST_BLIND]
+                            ),
+                            first_blind=bool(obs[i, n.FIRST_BLIND]),
+                            first_ante=bool(obs[i, n.FIRST_ANTE]),
+                            cleared=bool(obs[i, 12]),
                             won=bool(obs[i, 4]),
                             done=bool(obs[i, 1]),
                             truncated=bool(obs[i, 6]),
@@ -76,6 +83,9 @@ def evaluate(
                     "won": bool(r[4]),
                     "ante": int(r[3]),
                     "blinds": int(r[2]),
+                    "bosses": int(r[14]),
+                    "unique_blinds": int(r[10]),
+                    "unique_antes": int(r[11]),
                     "steps": int(r[5]),
                     "truncated": bool(r[6]),
                 }
@@ -99,6 +109,10 @@ def aggregate(results):
         "win_95_wilson": [max(0.0, mid - half), min(1.0, mid + half)],
         "truncated": sum(r["truncated"] for r in results),
         "mean_blinds": sum(r["blinds"] for r in results) / n,
+        "mean_unique_blinds": sum(r["unique_blinds"] for r in results) / n,
+        "mean_unique_antes": sum(r["unique_antes"] for r in results) / n,
+        "repeat_blinds": sum(r["blinds"] - r["unique_blinds"] for r in results),
+        "repeat_antes": sum(r["bosses"] - r["unique_antes"] for r in results),
         "mean_ante": sum(r["ante"] for r in results) / n,
         "best_ante": max(r["ante"] for r in results),
         "mean_steps": sum(r["steps"] for r in results) / n,
@@ -131,7 +145,21 @@ def save_report(folder, results, **extra):
     report = dict(**summarize(results), rules=RULES, **extra)
     with (folder / "games.csv").open("w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow(["seed", "deck", "stake", "won", "ante", "blinds", "steps", "truncated"])
+        w.writerow(
+            [
+                "seed",
+                "deck",
+                "stake",
+                "won",
+                "ante",
+                "blinds",
+                "bosses",
+                "unique_blinds",
+                "unique_antes",
+                "steps",
+                "truncated",
+            ]
+        )
         for r in results:
             w.writerow(
                 [
@@ -140,6 +168,9 @@ def save_report(folder, results, **extra):
                     int(r["won"]),
                     r["ante"],
                     r["blinds"],
+                    r["bosses"],
+                    r["unique_blinds"],
+                    r["unique_antes"],
                     r["steps"],
                     int(r["truncated"]),
                 ]
@@ -209,7 +240,14 @@ def main(argv=None):
         )
     if a.out:
         save_report(
-            a.out, results, policy=label, stream=a.stream, first_seed=a.start, batch=a.batch
+            a.out,
+            results,
+            policy=label,
+            objective=getattr(net, "reward", None),
+            stream=a.stream,
+            first_seed=a.start,
+            batch=a.batch,
+            threads=a.threads,
         )
     print(json.dumps(aggregate(results), indent=2))
 

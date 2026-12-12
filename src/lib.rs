@@ -3,6 +3,7 @@
 mod actions;
 mod features;
 mod games;
+mod reward;
 mod targets;
 use features::{Features, Hand, STATE, WIDTH};
 use games::{GameId, spec};
@@ -23,7 +24,9 @@ use rayon::prelude::*;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-const META: usize = 10;
+// Transition data is excluded from policy observations. The two reward
+// events are at 0 and 7. Raw clear events stay available at 12 and 13.
+const META: usize = 15;
 const ROW: usize = META + KINDS + STATE;
 type Move = (usize, Option<u32>, Option<Vec<usize>>);
 type Episode = (u64, Vec<Move>);
@@ -53,6 +56,7 @@ struct Lane {
     start: u64,
     episodes: u64,
     history: Vec<Move>,
+    clears: reward::Clears,
     mask: ActionMask,
     encoder: Encoder,
     options: Vec<A>,
@@ -80,6 +84,7 @@ impl Lane {
             start: seed,
             episodes,
             history: Vec::new(),
+            clears: reward::Clears::default(),
             mask: ActionMask::new(),
             encoder: Encoder::new(),
             options: Vec::new(),
@@ -92,6 +97,7 @@ impl Lane {
         for m in &history {
             let a = parse(m.clone())?;
             let r = lane.env.step_factored(a).map_err(|e| e.to_string())?;
+            lane.clears.record(&r.transition)?;
             if r.transition.done() || lane.env.table().is_empty() {
                 return Err("Checkpoint contains a finished game".into());
             }
@@ -107,6 +113,7 @@ impl Lane {
             .wrapping_add(self.episodes.wrapping_mul(0x9e3779b97f4a7c15));
         self.env.reset(&spec(self.game, &seed), Some(rng))?;
         self.history.clear();
+        self.clears.reset();
         Ok(())
     }
     fn encode(&mut self, row: &mut [f32]) -> Result<(), String> {
@@ -162,16 +169,22 @@ impl Lane {
         let t = r.transition;
         let stalled = !t.done() && self.env.table().is_empty();
         let done = t.done() || stalled;
-        row[0] = f32::from(t.blind_beaten());
+        let (first_blind, first_ante) = self.clears.record(&t)?;
+        row[0] = f32::from(first_blind);
         row[1] = f32::from(done);
         row[2] = self.env.blinds_beaten as f32;
         row[3] = self.env.max_ante as f32;
         row[4] = f32::from(self.env.episode_won);
         row[5] = self.env.episode_length as f32;
         row[6] = f32::from(r.truncated() || stalled);
-        row[7] = f32::from(t.boss_beaten());
+        row[7] = f32::from(first_ante);
         row[8] = f32::from(t.run_won());
         row[9] = libm::log1pf(t.chips_scored().min(f32::MAX as f64) as f32);
+        row[10] = self.clears.marks.len() as f32;
+        row[11] = self.clears.antes as f32;
+        row[12] = f32::from(t.blind_beaten());
+        row[13] = f32::from(t.boss_beaten());
+        row[14] = self.clears.bosses as f32;
         if done {
             if !auto {
                 self.finished = true;
@@ -345,6 +358,9 @@ impl Batch {
             .map(|l| (l.episodes, l.history.clone()))
             .collect())
     }
+    fn credited(&self) -> Vec<Vec<(i64, &'static str)>> {
+        self.lanes.iter().map(|l| l.clears.keys()).collect()
+    }
     fn games(&self) -> Vec<GameId> {
         self.lanes.iter().map(|l| l.game).collect()
     }
@@ -391,6 +407,7 @@ impl Batch {
             gs.blind.as_ref().and_then(|b| b.key)
         };
         item.set_item("phase", gs.phase.name())?;
+        item.set_item("slot", gs.blind_on_deck.map(|s| s.name()))?;
         item.set_item("ante", gs.round_resets.ante)?;
         item.set_item("blind", blind.map(|b| b.get().name))?;
         item.set_item("dollars", gs.dollars)?;
@@ -411,8 +428,11 @@ impl Batch {
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Batch>()?;
     m.add_class::<targets::TargetOps>()?;
+    m.add_class::<targets::TargetTable>()?;
     m.add("CPU_SIMD", cfg!(target_feature = "avx2"))?;
     m.add("META", META)?;
+    m.add("FIRST_BLIND", 0)?;
+    m.add("FIRST_ANTE", 7)?;
     let names = jackdaw_env::action::ActionType::ALL.map(|action| action.name());
     m.add("ACTIONS", names.to_vec())?;
     m.add("TAGS", jackdaw_data::TAGS.len())?;
