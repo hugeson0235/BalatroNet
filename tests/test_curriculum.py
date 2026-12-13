@@ -53,13 +53,22 @@ def test_change_stakes_only_on_next_game_and_resume(tmp_path):
     assert r["curriculum_progress"] == 0.5
     assert sum(r["stake_decisions"]) == 3840 and sum(r["stake_decisions"][1:]) > 0
     assert [d for d, s in t.sim.games()] == list(range(1, 16)) * 8
-    assert r["reward"] == pytest.approx(0.01 * r["credited_blinds"] + r["win_events"])
+    assert r["reward"] == pytest.approx(
+        0.01 * r["credited_blinds"] + 0.05 * r["credited_antes"] + r["win_events"]
+    )
     t.save()
     b = Trainer.resume(t.out / "resume.npz", tmp_path / "again", "cpu")
     assert b.sim.games() == t.sim.games()
     assert b.sim.reward_state() == t.sim.reward_state()
     ra, rb = t.update(), b.update()
-    for key in ("stake_decisions", "reward", "win_events", "actions", "credited_blinds"):
+    for key in (
+        "stake_decisions",
+        "reward",
+        "win_events",
+        "actions",
+        "credited_blinds",
+        "credited_antes",
+    ):
         assert ra[key] == rb[key]
     assert ra["curriculum_progress"] == 1 and ra["stake_decisions"][-1] > 0
     for x, y in zip(t.net.parameters(), b.net.parameters(), strict=True):
@@ -76,8 +85,8 @@ def test_winning_blind_stops_payments_without_stopping_game():
         log.append(rows(b.step([choice]))[0].copy())
     a = np.stack(log)
     r = reward_events(a)
-    assert r[-1] == pytest.approx(1.01)
-    assert r.sum() == pytest.approx(1 + 0.01 * a[-1, 10])
+    assert r[-1] == pytest.approx(1.06)
+    assert r.sum() == pytest.approx(1 + 0.01 * a[-1, 10] + 0.05 * 8)
     assert a[-1, 4] and not a[-1, 1]
     restored = n.Batch([d["seed"]], games, threads=1, episodes=b.episodes())
     assert restored.reward_state() == b.reward_state() == [(int(a[-1, 10]), True)]

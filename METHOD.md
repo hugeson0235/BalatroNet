@@ -4,20 +4,22 @@ Each model learns from the actions it samples in [Jackdaw](https://github.com/Ty
 
 ## First clears and victory
 
-For each live game we remember every cleared pair of ante number and blind slot. The slot is Small, Big or Boss, taken immediately before a successful clear. The boss's identity does not affect the key. On every transition the simulator checks whether the slot is new and whether this action earned the first victory. It then adds both payments before closing the reward window. A later return to Ante 8 cannot reopen it. The next fresh game resets both records.
+Each run keeps a set of cleared (ante number, blind slot) pairs. The slot is Small, Big or Boss, taken from the state just before the clear. A first clear earns 0.01. If the slot is Boss, that clear also completes the ante and earns 0.05. A first win adds 1.00 on the same action. The agent receives all applicable payments before the reward window closes.
+
+A skip leaves the slot available. Revisiting the same ante with Hieroglyph or Petroglyph preserves the set, even if the boss changes. A fresh game starts with an empty set.
 
 | Event in a run | Reward |
 |---|---:|
 | Clear Small on Ante 2 for the first time | 0.01 |
 | Skip Big | 0 |
-| Beat the Ante 2 boss | 0.01 |
+| Beat the Ante 2 boss | 0.06 |
 | Play Ante 2 Small again after Hieroglyph | 0 |
 | Clear the previously skipped Big on Ante 2 | 0.01 |
 | Clear another boss at the same ante number | 0 |
-| Beat the Ante 8 boss for the first win | 1.01 |
+| Beat the Ante 8 boss for the first win | 1.06 |
 | Clear a new blind on Ante 9 | 0 |
 
-A win leaves the game active. Only an actual episode boundary stops GAE from bootstrapping. We track subsequent distinct clears for statistics. The learner receives zero reward from them. The [voucher test](tests/test_rewards.py) checks 20 clears including six repeats, for 0.14 reward. The [victory test](tests/test_curriculum.py) checks the winning action and resuming the game after victory.
+A win leaves the game active. Only an actual episode boundary stops GAE from bootstrapping. We track subsequent distinct clears for statistics. The learner receives zero reward from them. The [voucher test](tests/test_rewards.py) checks 20 clears including six repeats. Its 14 credited blinds and four credited antes yield $14(0.01) + 4(0.05) = 0.34$. The [victory test](tests/test_curriculum.py) checks the winning action and resuming the game after victory.
 
 ## White-to-Gold curriculum
 

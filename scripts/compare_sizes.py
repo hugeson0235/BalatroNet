@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from barlatro.checkpoint import metadata
 from barlatro.compare import paired
+from barlatro.curriculum import OBJECTIVE
 from barlatro.evaluate import aggregate
 from barlatro.games import schedule
 from barlatro.policy import WIDTHS
@@ -86,7 +87,7 @@ def compare(models, results):
     summary = []
     pairs = []
     config = None
-    reward = "blind_win"
+    reward = OBJECTIVE
     games = {}
     for size in WIDTHS:
         model = models / size / "latest.npz"
@@ -129,6 +130,7 @@ def compare(models, results):
                     for k in (
                         "mean_reward",
                         "mean_credited_blinds",
+                        "mean_credited_antes",
                         "mean_unique_blinds",
                         "mean_unique_antes",
                         "mean_steps",

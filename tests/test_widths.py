@@ -26,9 +26,10 @@ def test_size_changes_both_layers_and_all_context_heads(size, width, tmp_path):
     t.save()
     model = load(t.out / "latest.npz")
     clone = Trainer.resume(t.out / "resume.npz", tmp_path / "resume", "cpu")
-    assert clone.cfg == cfg and model.reward == "blind_win" and model.size == size
+    assert clone.cfg == cfg and model.reward == "blind_ante_win" and model.size == size
     with np.load(t.out / "latest.npz", allow_pickle=False) as d:
         assert metadata(d)["hidden"] == [width, width]
+        assert metadata(d)["rules"]["ante_reward"] == 0.05
     for left, right in zip(t.net.parameters(), model.parameters(), strict=True):
         assert torch.equal(left, right)
     t.update()

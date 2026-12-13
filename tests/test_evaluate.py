@@ -1,3 +1,10 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from barlatro import policy
 from barlatro.evaluate import evaluate, summarize
 from barlatro.games import schedule
 
@@ -18,3 +25,31 @@ def test_summary():
     assert len(s["by_pair"]) == 120
     assert s["wins"] == sum(x["won"] for x in outcomes)
     assert s["truncated"] == 0
+
+
+def test_voucher_game_counts_only_paid_antes(monkeypatch):
+    game = json.loads(Path(__file__).with_name("vouchers.json").read_text())
+    moves = iter(game["selections"])
+
+    def act(net, env, obs, u):
+        kind, pick = next(moves)
+        env.targets([kind])
+        return SimpleNamespace(choices=np.array([pick]))
+
+    monkeypatch.setattr(policy, "act", act)
+    deck, stake = game["game"]
+    trace = []
+    (result,) = evaluate(
+        SimpleNamespace(eval=lambda: None),
+        game["seed"],
+        1,
+        deck=deck,
+        stake=stake,
+        trace=trace.append,
+    )
+    assert result["bosses"] == 6
+    assert result["credited_antes"] == 4
+    assert result["credited_blinds"] == 14
+    assert result["reward"] == 0.34
+    assert sum(step["reward"] for step in trace) == pytest.approx(result["reward"])
+    assert [step["reward"] for step in trace if step["credited_ante"]] == [0.06] * 4

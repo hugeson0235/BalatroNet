@@ -25,7 +25,8 @@ use rayon::prelude::*;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 // All transition data is excluded from policy observations. Indices 0 and 7
-// track progress through endless mode. Only 8 and 9 trigger rewards.
+// track progress through endless mode. The ante bonus needs both 7 and 9.
+// Field 8 marks the first win and 9 marks a blind eligible for payment.
 const META: usize = 17;
 const ROW: usize = META + KINDS + STATE;
 type Move = (usize, Option<u32>, Option<Vec<usize>>);

@@ -11,6 +11,7 @@ import numpy as np
 import torch
 
 from . import _native as n
+from . import rewards
 from .curriculum import OBJECTIVE
 from .policy import WIDTHS, Policy
 from .sample import rows
@@ -21,8 +22,9 @@ RULES = {
     "end_on_win": False,
     "max_free_moves": None,
     "credit": "once_per_ante_number_and_blind_slot_through_first_win",
-    "blind_reward": 0.01,
-    "win_bonus": 1.0,
+    "blind_reward": rewards.BLIND / 100,
+    "ante_reward": rewards.ANTE / 100,
+    "win_bonus": rewards.WIN / 100,
     "post_victory_reward": 0.0,
     "curriculum": "bernstein_degree_7",
     "all_targets": True,

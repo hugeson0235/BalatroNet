@@ -12,6 +12,7 @@ from . import _native as n
 from .curriculum import OBJECTIVE, UPDATES, distribution, planned_stakes, progress
 from .games import schedule
 from .policy import WIDTHS, Policy, act
+from .rewards import credited_ante, total
 from .sample import groups, rows
 
 
@@ -38,7 +39,7 @@ class Settings:
         if self.size not in WIDTHS:
             raise ValueError("Choose small, medium or large")
         if self.reward != OBJECTIVE:
-            raise ValueError("Only the blind_win reward is supported")
+            raise ValueError(f"Only the {OBJECTIVE} reward is supported")
         if self.envs <= 0 or self.envs % 15:
             raise ValueError("Use a positive multiple of 15 lanes for equal deck coverage")
         if self.curriculum_updates < 2:
@@ -59,8 +60,10 @@ class Settings:
 
 
 def reward_events(metadata):
-    """A new slot pays 0.01. The first victory adds one, then all pay stops."""
-    return metadata[..., n.CREDITED_BLIND] * np.float32(0.01) + metadata[..., n.FIRST_WIN]
+    """Stack the blind, ante and victory payments on the transition that earned them."""
+    return total(
+        metadata[..., n.CREDITED_BLIND], credited_ante(metadata), metadata[..., n.FIRST_WIN]
+    )
 
 
 def advantages(reward, done, value, lam, discount=1.0):
@@ -161,6 +164,7 @@ class Trainer:
             "wins": int(done[:, 4].sum()),
             "win_events": int(stats[:, n.FIRST_WIN].sum()),
             "credited_blinds": int(stats[:, n.CREDITED_BLIND].sum()),
+            "credited_antes": int(credited_ante(stats).sum()),
             "curriculum_progress": p,
             "stake_weights": list(distribution(p)),
             "planned_slots": np.bincount(plan, minlength=9)[1:].tolist(),
@@ -180,10 +184,7 @@ class Trainer:
             "mean_steps": float(done[:, 5].mean()) if len(done) else None,
             "targets": float(counts.mean()),
             "actions": np.bincount(kinds, minlength=n.KINDS).tolist(),
-            "reward": (
-                100 * int(stats[:, n.FIRST_WIN].sum()) + int(stats[:, n.CREDITED_BLIND].sum())
-            )
-            / 100,
+            "reward": round(float(reward.sum(dtype=np.float64)), 2),
             "adv_std": float(adv.std()),
         }
         arrays = np.stack((cat("logp"), normalized, targets), axis=1)

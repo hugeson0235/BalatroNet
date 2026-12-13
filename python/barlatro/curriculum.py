@@ -5,7 +5,7 @@ from itertools import accumulate
 from math import comb
 
 UPDATES = 32768
-OBJECTIVE = "blind_win"
+OBJECTIVE = "blind_ante_win"
 
 
 def progress(completed, duration=UPDATES):

@@ -8,6 +8,7 @@ import numpy as np
 from . import _native as n
 from .curriculum import OBJECTIVE
 from .games import names, schedule
+from .rewards import credited_ante, total
 from .sample import counter_uniforms, rows
 
 
@@ -45,6 +46,7 @@ def evaluate(
         env = n.Batch(seeds.tolist(), games[offset : offset + b], threads=threads, auto=False)
         obs = rows(env.observe())
         live = np.ones(b, bool)
+        paid_antes = np.zeros(b, dtype=np.int64)
         step = np.zeros(b, dtype=np.uint64)
         next_game = offset + b
         while live.any():
@@ -62,6 +64,8 @@ def evaluate(
                     int(i): env.describe(int(i), int(choices[i])) for i in np.flatnonzero(live)
                 }
             obs = rows(env.step(choices.tolist()))
+            ante_credit = credited_ante(obs).astype(bool)
+            paid_antes += ante_credit
             step += 1
             if trace is not None:
                 for i, item in descriptions.items():
@@ -72,8 +76,12 @@ def evaluate(
                             step=int(step[i]),
                             **item,
                             objective=objective,
-                            reward=(int(obs[i, n.CREDITED_BLIND]) + 100 * int(obs[i, n.FIRST_WIN]))
-                            / 100,
+                            reward=total(
+                                int(obs[i, n.CREDITED_BLIND]),
+                                int(ante_credit[i]),
+                                int(obs[i, n.FIRST_WIN]),
+                            ),
+                            credited_ante=bool(ante_credit[i]),
                             credited_blind=bool(obs[i, n.CREDITED_BLIND]),
                             first_win=bool(obs[i, n.FIRST_WIN]),
                             first_blind=bool(obs[i, n.FIRST_BLIND]),
@@ -92,7 +100,8 @@ def evaluate(
                     "game": list(games[ids[i]]),
                     "won": bool(r[4]),
                     "credited_blinds": int(r[n.PAID_COUNT]),
-                    "reward": (int(r[n.PAID_COUNT]) + 100 * int(r[4])) / 100,
+                    "credited_antes": int(paid_antes[i]),
+                    "reward": total(int(r[n.PAID_COUNT]), int(paid_antes[i]), int(r[4])),
                     "ante": int(r[3]),
                     "blinds": int(r[2]),
                     "bosses": int(r[14]),
@@ -114,6 +123,7 @@ def evaluate(
                 ids[selected] = np.arange(next_game, stop)
                 seeds[selected] = np.arange(start + next_game, start + stop, dtype=np.uint64)
                 step[selected] = 0
+                paid_antes[selected] = 0
                 live[selected] = True
                 fresh = env.refill(
                     selected.tolist(), seeds[selected].tolist(), games[next_game:stop]
@@ -147,6 +157,7 @@ def aggregate(results):
         "max_unique_antes": max(r["unique_antes"] for r in results),
         "mean_reward": math.fsum(r["reward"] for r in results) / n,
         "mean_credited_blinds": sum(r["credited_blinds"] for r in results) / n,
+        "mean_credited_antes": sum(r["credited_antes"] for r in results) / n,
         "mean_steps": sum(r["steps"] for r in results) / n,
         "cleared_one": sum(r["blinds"] > 0 for r in results) / n,
     }
@@ -191,6 +202,7 @@ def save_report(folder, results, **extra):
                 "steps",
                 "truncated",
                 "credited_blinds",
+                "credited_antes",
                 "reward",
             ]
         )
@@ -208,6 +220,7 @@ def save_report(folder, results, **extra):
                     r["steps"],
                     int(r["truncated"]),
                     r["credited_blinds"],
+                    r["credited_antes"],
                     r["reward"],
                 ]
             )

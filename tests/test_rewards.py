@@ -10,15 +10,26 @@ from barlatro.sample import rows
 from barlatro.train import Settings, reward_events
 
 
-def test_only_first_slot_and_first_victory_generate_rewards():
+def test_ante_bonus_stacks_until_the_first_victory():
     with pytest.raises(ValueError, match="reward"):
-        Settings(reward="ante")
+        Settings(reward="blind_win")
     tape = np.zeros((6, 1, n.META), np.float32)
     tape[[0, 1, 2], 0, n.CREDITED_BLIND] = 1
+    tape[[1, 2, 4], 0, n.FIRST_ANTE] = 1
     tape[2, 0, n.FIRST_WIN] = 1
     tape[:, 0, n.FIRST_BLIND] = 1
     tape[2:, 0, 4] = 1
-    np.testing.assert_allclose(reward_events(tape).ravel(), [0.01, 0.01, 1.01, 0, 0, 0])
+    np.testing.assert_allclose(reward_events(tape).ravel(), [0.01, 0.06, 1.06, 0, 0, 0])
+
+
+def test_full_eight_ante_run_without_skips():
+    tape = np.zeros((24, n.META), np.float32)
+    tape[:, n.CREDITED_BLIND] = 1
+    tape[2::3, n.FIRST_ANTE] = 1
+    tape[-1, n.FIRST_WIN] = 1
+    rewards = reward_events(tape)
+    assert rewards.dtype == np.float32
+    assert rewards.sum() == pytest.approx(1.64)
 
 
 def test_ante_eight_credit_survives_resume():
@@ -68,8 +79,9 @@ def voucher_game():
                 "first_ante": bool(x[n.FIRST_ANTE]),
                 "won": bool(x[4]),
                 "credited_blind": bool(x[n.CREDITED_BLIND]),
+                "credited_ante": bool(x[n.CREDITED_BLIND] and x[n.FIRST_ANTE]),
                 "first_win": bool(x[n.FIRST_WIN]),
-                "reward": (int(x[n.CREDITED_BLIND]) + 100 * int(x[n.FIRST_WIN])) / 100,
+                "reward": round(float(reward_events(x)), 2),
                 "done": bool(x[1]),
                 "truncated": bool(x[6]),
             }
@@ -98,14 +110,17 @@ def test_both_vouchers_allow_revisits_without_new_points():
     trace = voucher_game()
     assert sum(d["first_blind"] for d in trace) == 14
     assert sum(d["first_ante"] for d in trace) == 4
+    assert sum(d["credited_ante"] for d in trace) == 4
+    assert sum(d["reward"] for d in trace) == pytest.approx(0.34)
+    assert all(d["reward"] == 0 for d in trace if d["cleared"] and not d["first_blind"])
 
 
 def test_upstream_checks_voucher_credit(tmp_path):
     pytest.importorskip("jackdaw._core")
     from barlatro.replay import verify
 
-    records = [{**d, "objective": "blind_win"} for d in voucher_game()]
-    assert sum(r["reward"] for r in records) == pytest.approx(0.14)
+    records = [{**d, "objective": "blind_ante_win"} for d in voucher_game()]
+    assert sum(r["reward"] for r in records) == pytest.approx(0.34)
     trace = tmp_path / "vouchers.jsonl"
 
     def write():
@@ -113,6 +128,7 @@ def test_upstream_checks_voucher_credit(tmp_path):
 
     write()
     summary = verify(trace)
+    assert summary["credited_antes"] == 4 and summary["reward"] == 0.34
     assert (
         summary["blinds"] == 20 and summary["unique_blinds"] == 14 and summary["unique_antes"] == 4
     )

@@ -14,6 +14,7 @@ from .checkpoint import RULES, credit_id, observation_id
 from .curriculum import UPDATES
 from .evaluate import aggregate, evaluate
 from .policy import WIDTHS
+from .rewards import total
 from .train import Settings, Trainer
 
 
@@ -137,7 +138,10 @@ def main(argv=None):
             if (
                 tr.updates != update
                 or sum(event["stake_decisions"]) != tr.cfg.envs * tr.cfg.horizon
-                or event["reward"] != (event["credited_blinds"] + 100 * event["win_events"]) / 100
+                or event["reward"]
+                != total(event["credited_blinds"], event["credited_antes"], event["win_events"])
+                or event["credited_antes"] > event["unique_antes"]
+                or event["credited_antes"] > event["credited_blinds"]
                 or event["credited_blinds"] > event["unique_blinds"]
             ):
                 raise RuntimeError("Rollout accounting mismatch")
@@ -148,6 +152,8 @@ def main(argv=None):
                     "episodes",
                     "wins",
                     "win_events",
+                    "credited_blinds",
+                    "credited_antes",
                     "max_unique_blinds",
                     "max_unique_antes",
                     "truncated",

@@ -14,6 +14,7 @@ def verify(path):
     running = {}
     won = set()
     paid = 0
+    paid_antes = 0
     complete = set()
     decisions = 0
     wins = 0
@@ -66,11 +67,13 @@ def verify(path):
                 credited.add(key)
             new_ante = first and state[1] == "Boss"
             awarded = first and seed not in won
+            ante_bonus = new_ante and seed not in won
             bonus = bool(env.episode_won) and seed not in won
             if bonus:
                 won.add(seed)
             paid += int(awarded)
-            expected = (int(awarded) + 100 * int(bonus)) / 100
+            paid_antes += int(ante_bonus)
+            expected = (int(awarded) + 5 * int(ante_bonus) + 100 * int(bonus)) / 100
             if (
                 unsupported
                 or refused
@@ -79,6 +82,7 @@ def verify(path):
                 or x["first_ante"] != new_ante
                 or x["reward"] != expected
                 or x["credited_blind"] != awarded
+                or x["credited_ante"] != ante_bonus
                 or x["first_win"] != bonus
                 or x["done"] != (done or cut or stalled)
                 or x["won"] != (seed in won)
@@ -101,7 +105,8 @@ def verify(path):
         "blinds": blinds,
         "wins": wins,
         "credited_blinds": paid,
-        "reward": (100 * wins + paid) / 100,
+        "credited_antes": paid_antes,
+        "reward": (paid + 5 * paid_antes + 100 * wins) / 100,
         "unique_blinds": unique_blinds,
         "unique_antes": unique_antes,
     }
