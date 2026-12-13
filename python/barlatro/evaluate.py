@@ -1,4 +1,4 @@
-"""Evaluate on fixed seeds, continuing past a win until game over."""
+"""Evaluate on fixed seeds, ending each game at victory or loss."""
 
 import math
 from collections import defaultdict

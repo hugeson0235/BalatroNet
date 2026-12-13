@@ -19,7 +19,7 @@ from .sample import rows
 SCHEMA = "barlatro-bernstein-1"
 RULES = {
     "action_version": n.ACTION_VERSION,
-    "end_on_win": False,
+    "end_on_win": n.END_ON_WIN,
     "max_free_moves": None,
     "credit": "once_per_ante_number_and_blind_slot_through_first_win",
     "blind_reward": rewards.BLIND / 100,

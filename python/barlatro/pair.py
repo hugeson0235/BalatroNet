@@ -137,6 +137,7 @@ def main(argv=None):
             event = tr.update()
             if (
                 tr.updates != update
+                or event["wins"] != event["win_events"]
                 or sum(event["stake_decisions"]) != tr.cfg.envs * tr.cfg.horizon
                 or event["reward"]
                 != total(event["credited_blinds"], event["credited_antes"], event["win_events"])

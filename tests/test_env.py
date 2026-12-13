@@ -60,7 +60,7 @@ def test_upstream_offers_and_step_identical():
             None,
             seed,
             2**63 - 1,
-            False,
+            True,
             "blind_progress",
             None,
             None,
@@ -104,7 +104,7 @@ def test_restore_after_auto_reset():
     np.testing.assert_array_equal(rows(b.observe())[:, n.META :], rows(b2.observe())[:, n.META :])
 
 
-def test_ante_eight_is_an_event_not_a_reset():
+def test_evaluation_finishes_at_the_winning_clear():
     """A recorded decision trace is a test input only. No weights or training data are loaded."""
     import json
     from pathlib import Path
@@ -112,21 +112,12 @@ def test_ante_eight_is_an_event_not_a_reset():
     data = json.loads(Path(__file__).with_name("ante8.json").read_text())
     games = [(data["deck"], data["stake"])]
     seeds = [data["seed"]]
-    b = n.Batch(seeds, games, threads=1)
-    events = 0
-    for kind, choice in data["selections"]:
+    b = n.Batch(seeds, games, threads=1, auto=False)
+    for step, (kind, choice) in enumerate(data["selections"], 1):
         b.targets([kind])
         x = rows(b.step([choice]))[0]
-        assert not x[1]
-        events += int(x[8])
-    assert events == 1 and x[8] == 1 and x[4] == 1 and x[3] >= 9 and x[0] == 1
-    b2 = n.Batch(seeds, games, threads=1, episodes=b.episodes())
-    np.testing.assert_array_equal(x[n.META :], rows(b2.observe())[0, n.META :])
-    # An eventual endless loss does not erase a victory or pay for it again.
-    rng = np.random.default_rng(240)
-    while not x[1]:
-        k = int(rng.choice(np.flatnonzero(x[n.META : n.META + n.KINDS])))
-        cnt, _ = b2.targets([k])
-        x = rows(b2.step([int(rng.integers(cnt[0]))]))[0]
-        assert x[0] >= x[7] and x[4] == 1 and not x[8] and not x[6]
-    assert b2.episodes() == [(1, [])]
+        final = step == len(data["selections"])
+        assert bool(x[1]) == bool(x[n.FIRST_WIN]) == bool(x[4]) == final
+    assert not x[6] and x[n.CREDITED_BLIND] and x[n.FIRST_ANTE]
+    assert x[5] == len(data["selections"])
+    assert b.reward_state() == [(int(x[10]), True)]

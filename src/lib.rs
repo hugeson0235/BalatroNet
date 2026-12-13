@@ -24,9 +24,10 @@ use rayon::prelude::*;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-// All transition data is excluded from policy observations. Indices 0 and 7
-// track progress through endless mode. The ante bonus needs both 7 and 9.
-// Field 8 marks the first win and 9 marks a blind eligible for payment.
+const END_ON_WIN: bool = true;
+
+// Policy observations exclude all transition metadata. Fields 0 and 7 track first
+// clears, 8 marks a victory and 9 marks a blind eligible for payment.
 const META: usize = 17;
 const ROW: usize = META + KINDS + STATE;
 type Move = (usize, Option<u32>, Option<Vec<usize>>);
@@ -75,7 +76,7 @@ impl Lane {
     ) -> Result<Self, String> {
         let cfg = EnvConfig {
             max_steps: u64::MAX,
-            end_on_win: false,
+            end_on_win: END_ON_WIN,
             reward: Reward::None,
             max_free_moves: None,
         };
@@ -500,6 +501,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<targets::TargetOps>()?;
     m.add_class::<targets::TargetTable>()?;
     m.add("CPU_SIMD", cfg!(target_feature = "avx2"))?;
+    m.add("END_ON_WIN", END_ON_WIN)?;
     m.add("META", META)?;
     m.add("FIRST_BLIND", 0)?;
     m.add("FIRST_ANTE", 7)?;

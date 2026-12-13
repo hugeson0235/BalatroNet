@@ -75,11 +75,12 @@ def test_change_stakes_only_on_next_game_and_resume(tmp_path):
         assert torch.equal(x, y)
 
 
-def test_winning_blind_stops_payments_without_stopping_game():
+def test_winning_blind_pays_before_training_resets_to_next_stake():
     d = json.loads(Path(__file__).with_name("ante8.json").read_text())
     games = [(d["deck"], d["stake"])]
     b = n.Batch([d["seed"]], games, threads=1)
     log = []
+    b.next_stakes([8])
     for action, choice in d["selections"]:
         b.targets([action])
         log.append(rows(b.step([choice]))[0].copy())
@@ -87,14 +88,11 @@ def test_winning_blind_stops_payments_without_stopping_game():
     r = reward_events(a)
     assert r[-1] == pytest.approx(1.06)
     assert r.sum() == pytest.approx(1 + 0.01 * a[-1, 10] + 0.05 * 8)
-    assert a[-1, 4] and not a[-1, 1]
-    restored = n.Batch([d["seed"]], games, threads=1, episodes=b.episodes())
-    assert restored.reward_state() == b.reward_state() == [(int(a[-1, 10]), True)]
-    rng = np.random.default_rng(240)
-    x = a[-1]
-    while not x[1]:
-        k = int(rng.choice(np.flatnonzero(x[n.META : n.META + n.KINDS])))
-        counts, _ = restored.targets([k])
-        x = rows(restored.step([int(rng.integers(counts[0]))]))[0]
-        assert reward_events(x) == 0 and not x[n.FIRST_WIN]
-    assert restored.reward_state() == [(0, False)]
+    assert not a[:-1, 1].any()
+    assert a[-1, 4] and a[-1, 1] and a[-1, n.FIRST_WIN] and not a[-1, 6]
+    assert a[-1, n.STAKE] == d["stake"]
+    assert b.games() == [(d["deck"], 8)]
+    assert b.episodes() == [(1, [])]
+    assert b.reward_state() == [(0, False)] and b.credited() == [[]]
+    restored = n.Batch([d["seed"]], b.games(), threads=1, episodes=b.episodes())
+    np.testing.assert_array_equal(a[-1, n.META :], rows(restored.observe())[0, n.META :])

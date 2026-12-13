@@ -26,7 +26,7 @@ def test_cli_evaluation_replay(tmp_path, capsys):
         ]
     )
     report = json.loads((tmp_path / "metrics" / "summary.json").read_text())
-    assert report["games"] == 12 and report["rules"]["end_on_win"] is False
+    assert report["games"] == 12 and report["rules"]["end_on_win"] is True
     assert len(report["by_pair"]) == 1
     assert len((tmp_path / "metrics" / "games.csv").read_text().splitlines()) == 13
     pytest.importorskip("jackdaw._core")

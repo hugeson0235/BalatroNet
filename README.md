@@ -14,7 +14,7 @@ BalatroNet trains a policy to play Balatro using PPO-Clip and generalized advant
 
 Rewards stack. A new Boss Blind pays **0.06**, or **1.06** on the winning clear. Clearing all 24 Blinds through Ante 8 earns **1.64** in total.
 
-Skipping a Blind earns zero. Hieroglyph and Petroglyph preserve the record of cleared slots, even if the boss changes. Play continues after victory with `end_on_win=False`, and all subsequent rewards are zero.
+Skipping a Blind earns zero. Hieroglyph and Petroglyph preserve the record of cleared slots, even if the boss changes. With `end_on_win=True`, the winning move earns its full reward and ends the game immediately. The next decision in that training slot starts a fresh game.
 
 ## Train Large on a GPU
 
@@ -40,7 +40,9 @@ python -u -m barlatro.pair --size large --device cuda --out runs/large
 
 Large uses two 512-unit hidden layers. Small and Medium use two layers of 128 and 256 units respectively. Select a model with `--size small`, `medium` or `large`. Use `--size all` to train all three sequentially within each update.
 
-Each update collects **30,720 decisions** from 240 parallel games, with 128 decisions per game slot and 16 slots per deck. A degree-seven Bernstein curriculum blends the eight stakes from White to Gold over **32,768 updates**, totaling **1,006,632,960 decisions per model**.
+Each update collects **30,720 new decisions** from 240 parallel game slots, with 128 decisions per slot and 16 slots per deck. Each epoch shuffles all 30,720 decisions into 12 minibatches of 2,560. PPO takes one optimizer step per minibatch, up to 36 steps per update.
+
+A degree-seven Bernstein curriculum blends the eight stakes from White to Gold over **32,768 updates**, totaling **1,006,632,960 decisions per model**.
 
 | Parameter | Value |
 |---|---:|

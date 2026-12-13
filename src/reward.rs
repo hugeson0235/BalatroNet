@@ -1,4 +1,4 @@
-//! Track distinct clears for statistics throughout endless play.
+//! Track distinct blind and ante clears within a game.
 //! Only new slots up to and including the first victory receive credit.
 use jackdaw_core::state::BlindSlot;
 use jackdaw_env::reward::Transition;
@@ -108,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn ante_zero_and_endless_count_once_too() {
+    fn unusual_ante_numbers_count_once_too() {
         let mut book = Clears::default();
         for ante in [0, -1, 1, 8, 9, 10, 72] {
             assert_eq!(book.first(ante, Boss), (true, true));

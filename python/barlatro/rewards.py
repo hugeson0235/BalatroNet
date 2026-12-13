@@ -8,7 +8,7 @@ WIN = 100
 
 
 def credited_ante(metadata):
-    # FIRST_ANTE counts new boss clears even in endless play. Only paid clears qualify.
+    # A new boss must also qualify for blind credit to earn the ante bonus.
     return metadata[..., n.FIRST_ANTE] * metadata[..., n.CREDITED_BLIND]
 
 

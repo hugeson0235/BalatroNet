@@ -27,8 +27,8 @@ def test_summary():
     assert s["truncated"] == 0
 
 
-def test_voucher_game_counts_only_paid_antes(monkeypatch):
-    game = json.loads(Path(__file__).with_name("vouchers.json").read_text())
+def evaluate_fixture(monkeypatch, filename):
+    game = json.loads(Path(__file__).with_name(filename).read_text())
     moves = iter(game["selections"])
 
     def act(net, env, obs, u):
@@ -37,7 +37,7 @@ def test_voucher_game_counts_only_paid_antes(monkeypatch):
         return SimpleNamespace(choices=np.array([pick]))
 
     monkeypatch.setattr(policy, "act", act)
-    deck, stake = game["game"]
+    deck, stake = game["game"] if "game" in game else (game["deck"], game["stake"])
     trace = []
     (result,) = evaluate(
         SimpleNamespace(eval=lambda: None),
@@ -47,9 +47,30 @@ def test_voucher_game_counts_only_paid_antes(monkeypatch):
         stake=stake,
         trace=trace.append,
     )
+    assert len(trace) == len(game["selections"])
+    return result, trace
+
+
+def test_voucher_game_counts_only_paid_antes(monkeypatch):
+    result, trace = evaluate_fixture(monkeypatch, "vouchers.json")
     assert result["bosses"] == 6
     assert result["credited_antes"] == 4
     assert result["credited_blinds"] == 14
     assert result["reward"] == 0.34
     assert sum(step["reward"] for step in trace) == pytest.approx(result["reward"])
     assert [step["reward"] for step in trace if step["credited_ante"]] == [0.06] * 4
+
+
+def test_winning_trace_ends_at_victory(monkeypatch, tmp_path):
+    result, trace = evaluate_fixture(monkeypatch, "ante8.json")
+    assert result["won"] and not result["truncated"]
+    assert result["steps"] == len(trace)
+    assert trace[-1]["first_win"] and trace[-1]["done"] and trace[-1]["reward"] == 1.06
+    assert sum(step["reward"] for step in trace) == pytest.approx(result["reward"])
+    pytest.importorskip("jackdaw._core")
+    from barlatro.replay import verify
+
+    path = tmp_path / "win.jsonl"
+    path.write_text("".join(json.dumps(step) + "\n" for step in trace))
+    replayed = verify(path)
+    assert replayed["wins"] == 1 and replayed["reward"] == result["reward"]

@@ -4,7 +4,7 @@ Each model learns from the actions it samples in [Jackdaw](https://github.com/Ty
 
 ## First clears and victory
 
-Each run keeps a set of cleared (ante number, blind slot) pairs. The slot is Small, Big or Boss, taken from the state just before the clear. A first clear earns 0.01. If the slot is Boss, that clear also completes the ante and earns 0.05. A first win adds 1.00 on the same action. The agent receives all applicable payments before the reward window closes.
+Each run keeps a set of cleared (ante number, blind slot) pairs. The slot is Small, Big or Boss, taken from the state just before the clear. A first clear earns 0.01. If the slot is Boss, that clear also completes the ante and earns 0.05. A first win adds 1.00 on the same action. The winning move receives all applicable payments before the episode ends.
 
 A skip leaves the slot available. Revisiting the same ante with Hieroglyph or Petroglyph preserves the set, even if the boss changes. A fresh game starts with an empty set.
 
@@ -17,9 +17,8 @@ A skip leaves the slot available. Revisiting the same ante with Hieroglyph or Pe
 | Clear the previously skipped Big on Ante 2 | 0.01 |
 | Clear another boss at the same ante number | 0 |
 | Beat the Ante 8 boss for the first win | 1.06 |
-| Clear a new blind on Ante 9 | 0 |
 
-A win leaves the game active. Only an actual episode boundary stops GAE from bootstrapping. We track subsequent distinct clears for statistics. The learner receives zero reward from them. The [voucher test](tests/test_rewards.py) checks 20 clears including six repeats. Its 14 credited blinds and four credited antes yield $14(0.01) + 4(0.05) = 0.34$. The [victory test](tests/test_curriculum.py) checks the winning action and resuming the game after victory.
+The simulator uses `end_on_win=True` in training, evaluation and replay. On a win the training slot records the completed game and resets to a new deal. No decisions are spent on endless play. The [voucher test](tests/test_rewards.py) checks 20 clears including six repeats. Its 14 credited blinds and four credited antes yield $14(0.01) + 4(0.05) = 0.34$. The [victory test](tests/test_curriculum.py) checks the final reward, the next stake and the fresh game state after a reset.
 
 ## White-to-Gold curriculum
 
@@ -81,7 +80,7 @@ $$
 A_t=\delta_t+\gamma\lambda(1-d_t)A_{t+1}.
 $$
 
-A positive advantage means the outcome exceeded the critic's prediction. At the end of an unfinished rollout we use the critic's estimate of the next state. A terminal step masks that estimate, so the next game's outcomes never enter the previous game's return. Winning does not set $d_t$.
+A positive advantage means the outcome exceeded the critic's prediction. At the end of an unfinished rollout we use the critic's estimate of the next state. A terminal step masks that estimate, so the next game's outcomes never enter the previous game's return. Both a win and a loss set $d_t=1$.
 
 We normalize advantages across the rollout. For the selected action $a_t$, PPO compares how likely it is under the current and collecting policies,
 
@@ -91,7 +90,7 @@ $$
 
 The policy loss is the negative average of the smaller of $\rho_t\hat A_t$ and $\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t$. Clipping reduces the incentive for one batch to change probabilities too aggressively. It does not clip the available moves. For a move that had probability 10% in the collecting policy and a positive advantage, the clipped term stops improving after the new probability reaches 12%. For a negative advantage, it stops improving below 8%. These are relative changes in a loss term. Even larger probability changes are possible. The [implementation](python/barlatro/train.py) uses KL divergence to guard against an excessively large overall change.
 
-Each 30,720-decision batch is shuffled and split into 12 minibatches of 2,560 decisions each. The optimizer can make up to 36 gradient steps over three passes. Rollout length, batch size and minibatch size refer to different quantities.
+An epoch is one complete pass over the 30,720 decisions collected in a rollout. At the start of each epoch, the trainer shuffles the decisions and splits them into 12 minibatches of 2,560. Each decision appears once per epoch. Each minibatch produces one optimizer step, so three epochs give 36 steps. Reusing a rollout adds no new decisions to the training budget.
 
 The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
 

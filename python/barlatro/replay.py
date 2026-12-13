@@ -36,7 +36,7 @@ def verify(path):
                     None,
                     seed,
                     2**63 - 1,
-                    False,
+                    True,  # end_on_win
                     "blind_progress",
                     None,
                     None,

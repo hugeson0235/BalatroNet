@@ -38,7 +38,10 @@ def test_ante_eight_credit_survives_resume():
     seeds = [data["seed"]]
     b = n.Batch(seeds, games, threads=1)
     seen = set()
-    for kind, choice in data["selections"]:
+    for i, (kind, choice) in enumerate(data["selections"]):
+        if i == len(data["selections"]) - 1:
+            b = n.Batch(seeds, games, threads=1, episodes=b.episodes())
+            assert set(b.credited()[0]) == seen
         b.targets([kind])
         info = b.describe(0, choice)
         key = (info["ante"], info["slot"])
@@ -50,10 +53,9 @@ def test_ante_eight_credit_survives_resume():
         assert bool(x[n.FIRST_ANTE]) == (first and info["slot"] == "Boss")
         assert x[10] == len(seen)
         assert x[11] == sum(slot == "Boss" for _, slot in seen)
-    assert len(seen) > 8 and x[11] == 8 and x[4] == 1 and not x[1]
-    restored = n.Batch(seeds, games, threads=1, episodes=b.episodes())
-    assert set(restored.credited()[0]) == seen
-    assert restored.credited() == b.credited()
+    assert len(seen) > 8 and x[11] == 8 and x[4] == 1 and x[1]
+    assert reward_events(x) == pytest.approx(1.06)
+    assert b.credited() == [[]]
 
 
 def voucher_game():
