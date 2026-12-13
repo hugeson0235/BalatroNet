@@ -92,7 +92,7 @@ def test_rollout_and_update_have_only_ppo_targets(tmp_path):
 
 def test_ppo_gradient_and_kl_stopping_without_other_terms(tmp_path):
     torch.set_num_threads(1)
-    cfg = Settings(envs=120, horizon=2, epochs=3, minibatch=240, threads=1)
+    cfg = Settings(envs=120, horizon=2, minibatch=240, threads=1)
     tr = Trainer(cfg, tmp_path / "gradient", "cpu")
     tr.net.fast_cpu = False
     data, _ = tr.collect()
@@ -123,4 +123,4 @@ def test_ppo_gradient_and_kl_stopping_without_other_terms(tmp_path):
     tr.optim.param_groups[0]["lr"] = 0.0
     result = tr.learn(*data)
     assert result["kl"] < 2 * cfg.target_kl < result["clipped"]
-    assert result["batches"] == 3
+    assert result["batches"] == 4

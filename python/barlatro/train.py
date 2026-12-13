@@ -24,8 +24,8 @@ class Settings:
     seed: int = 1600042
     envs: int = 240
     horizon: int = 128
-    epochs: int = 3
-    minibatch: int = 2560
+    epochs: int = 4
+    minibatch: int = 7680
     learning_rate: float = 0.0005
     clip: float = 0.2
     gae_lambda: float = 0.95

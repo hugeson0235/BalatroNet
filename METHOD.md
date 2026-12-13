@@ -90,7 +90,7 @@ $$
 
 The policy loss is the negative average of the smaller of $\rho_t\hat A_t$ and $\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t$. Clipping reduces the incentive for one batch to change probabilities too aggressively. It does not clip the available moves. For a move that had probability 10% in the collecting policy and a positive advantage, the clipped term stops improving after the new probability reaches 12%. For a negative advantage, it stops improving below 8%. These are relative changes in a loss term. Even larger probability changes are possible. The [implementation](python/barlatro/train.py) uses KL divergence to guard against an excessively large overall change.
 
-An epoch is one complete pass over the 30,720 decisions collected in a rollout. At the start of each epoch, the trainer shuffles the decisions and splits them into 12 minibatches of 2,560. Each decision appears once per epoch. Each minibatch produces one optimizer step, so three epochs give 36 steps. Reusing a rollout adds no new decisions to the training budget.
+An epoch is one complete pass over the 30,720 decisions collected in a rollout. At the start of each epoch, the trainer shuffles the decisions and splits them into 4 minibatches of 7,680. Each decision appears once per epoch. Each minibatch produces one optimizer step, so four complete epochs give 16 steps. Over 32,768 rollouts, the maximum is 524,288 optimizer steps per model. Early stopping can reduce this count. Reusing a rollout adds no new decisions to the training budget.
 
 The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
 
@@ -99,8 +99,8 @@ The value target uses the unnormalized $A_t+V_{\rm old}(s_t)$.
 | Discount $\gamma$ | 0.99 |
 | GAE $\lambda$ | 0.95 |
 | PPO clipping $\epsilon$ | 0.20 |
-| Epochs per rollout | Up to 3 |
-| Minibatch | 2,560 decisions |
+| Epochs per rollout | Up to 4 |
+| Minibatch | 7,680 decisions |
 | Adam learning rate | Up to 0.0005 |
 | Target approximate KL divergence | 0.012 |
 | Value loss and entropy coefficients | 0.5, 0.002 |

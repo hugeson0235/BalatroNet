@@ -40,7 +40,7 @@ python -u -m barlatro.pair --size large --device cuda --out runs/large
 
 Large uses two 512-unit hidden layers. Small and Medium use two layers of 128 and 256 units respectively. Select a model with `--size small`, `medium` or `large`. Use `--size all` to train all three sequentially within each update.
 
-Each update collects **30,720 new decisions** from 240 parallel game slots, with 128 decisions per slot and 16 slots per deck. Each epoch shuffles all 30,720 decisions into 12 minibatches of 2,560. PPO takes one optimizer step per minibatch, up to 36 steps per update.
+Each update collects **30,720 new decisions** from 240 parallel game slots, with 128 decisions per slot and 16 slots per deck. Each epoch shuffles all 30,720 decisions into 4 minibatches of 7,680. PPO takes one optimizer step per minibatch, up to 16 steps per rollout.
 
 A degree-seven Bernstein curriculum blends the eight stakes from White to Gold over **32,768 updates**, totaling **1,006,632,960 decisions per model**.
 
@@ -49,5 +49,5 @@ A degree-seven Bernstein curriculum blends the eight stakes from White to Gold o
 | Discount γ | 0.99 |
 | GAE λ | 0.95 |
 | PPO clip ε | 0.20 |
-| Minibatch | 2,560 |
-| Epochs per update | Up to 3 |
+| Minibatch | 7,680 |
+| Epochs per update | Up to 4 |

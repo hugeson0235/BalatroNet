@@ -27,6 +27,7 @@ def test_command_starts_at_white_and_resumes(tmp_path):
         assert logs[0]["event"] == ("resume" if index else "start")
         row = logs[1]
         assert row["steps"] == (index + 1) * 30720
+        assert row["batches"] in (4, 8, 12, 16)  # KL stopping occurs between epochs.
         assert (
             row["reward"]
             == (row["credited_blinds"] + 5 * row["credited_antes"] + 100 * row["win_events"]) / 100
@@ -36,6 +37,9 @@ def test_command_starts_at_white_and_resumes(tmp_path):
         with np.load(folder / "small" / "resume.npz", allow_pickle=False) as data:
             info = json.loads(data["manifest"].tobytes())
             assert info["settings"]["reward"] == "blind_ante_win"
+            assert info["settings"]["minibatch"] == 7680
+            assert info["settings"]["epochs"] == 4
+            assert info["settings"]["curriculum_updates"] == 32768
             assert info["steps"] == row["steps"]
     with pytest.raises(SystemExit):
         main([*opts, "--out", str(b)])

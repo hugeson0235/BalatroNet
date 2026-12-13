@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "barlatro"
-version = "1.1.0"
+version = "1.1.1"
 description = "On-policy reinforcement learning over the legal Jackdaw action space"
 requires-python = ">=3.12"
 dependencies = ["numpy>=1.26,<3", "torch>=2.8,<3"]
