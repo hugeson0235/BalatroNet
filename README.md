@@ -10,6 +10,10 @@ Three PPO-Clip policies learn Balatro from scratch in [Jackdaw](https://github.c
 | Medium | 256 → 256 | 494,158 |
 | Large | 512 → 512 | 1,101,902 |
 
+## Continue Large on a GPU
+
+This snapshot includes Large at **update 4,821** (148,101,120 decisions), its optimizer and all active games. Use the [GPU transfer guide](GPU.md) to verify the checkpoint and resume training. The commands below for a new run start from scratch.
+
 ## Reward
 
 - **+0.01** on the first clear of each Small, Big or Boss blind at a given ante number.
