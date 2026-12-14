@@ -1,7 +1,9 @@
 """Cross-check full factorization against Jackdaw's own Python binding."""
 
+import json
 from collections import Counter
 from itertools import combinations, product
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -27,7 +29,7 @@ def test_schedule_and_initial_positions():
             n.Batch([1], invalid)
 
 
-def test_painted_all_combinations_and_unlimited_free_actions():
+def test_painted_keeps_all_combinations_and_caps_repeated_swaps():
     b = n.Batch([571], [(12, 1)], auto=False)
     b.targets([2])
     x = rows(b.step([0]))
@@ -38,19 +40,65 @@ def test_painted_all_combinations_and_unlimited_free_actions():
         assert counts == [637] and len(buf) == 637 * n.WIDTH
         expected = [(kind, None, list(h)) for k in range(1, 6) for h in combinations(range(10), k)]
         assert b.choices(0) == expected
-    for _ in range(50):
+    for _ in range(10):
         b.targets([17])
         x = rows(b.step([0]))
-        assert x[0, n.META + 17] and x[0, 0] == 0
-    assert x[0, 5] == 51
+        assert x[0, 0] == 0
+    assert x[0, 5] == 11 and not x[0, 1] and not x[0, 6]
+    assert not x[0, n.META + 15 : n.META + 21].any()
+    for kind in [0, 1]:
+        assert b.targets([kind])[0] == [637]
     with pytest.raises(ValueError):
-        b.targets([7])
+        b.targets([17])
     with pytest.raises(ValueError):
         b.step([0])
+    b.targets([1])  # A discard restores the free moves.
+    x = rows(b.step([0]))
+    assert x[0, n.META + 17 : n.META + 21].all()
+
+
+def test_shared_free_move_limit_preserves_the_last_drag_across_resume():
+    data = json.loads(Path(__file__).with_name("vouchers.json").read_text())
+    args = [data["seed"]], [tuple(data["game"])]
+    b = n.Batch(*args, threads=1)
+
+    def free_moves():
+        mask = rows(b.observe())[0, n.META : n.META + n.KINDS]
+        return {n.ACTIONS[k] for k in range(15, 21) if mask[k]}
+
+    # Play up to a hand with two Jokers, where all six free actions are legal.
+    for kind, pick in data["selections"]:
+        b.targets([kind])
+        b.step([pick])
+        if len(free_moves()) == 6:
+            break
+    assert len(free_moves()) == 6
+    for kind in [15, 16] * 3 + [19, 20]:
+        b.targets([kind])
+        b.step([0])
+    # The ninth free move carries a card three slots left. Reversing starts the tenth.
+    for slot in [3, 2, 1]:
+        b.targets([17])
+        b.step([slot - 1])
+    assert len(free_moves()) == 6
+    b.targets([18])
+    b.step([0])
+    assert free_moves() == {"SwapHandRight"}
+    b = n.Batch(*args, threads=1, episodes=b.episodes())
+    for slot in range(1, 7):
+        assert free_moves() == {"SwapHandRight"}
+        b.targets([18])
+        assert b.choices(0) == [(18, slot, None)]
+        b.step([0])
+    assert not free_moves()
+    b.targets([1])
+    b.step([0])
+    assert len(free_moves()) == 6
 
 
 def test_upstream_offers_and_step_identical():
     c = pytest.importorskip("jackdaw._core")
+    assert n.MAX_FREE_MOVES == c.DEFAULT_MAX_FREE_MOVES == 10
     random = np.random.default_rng(42)
     for seed, (deck, stake) in enumerate(schedule(120), 101):
         env = c.GymEnv(
@@ -63,7 +111,7 @@ def test_upstream_offers_and_step_identical():
             True,
             "blind_progress",
             None,
-            None,
+            c.DEFAULT_MAX_FREE_MOVES,
         )
         b = n.Batch([seed], [(deck, stake)], threads=1, auto=False)
         x = rows(b.observe())
@@ -106,9 +154,6 @@ def test_restore_after_auto_reset():
 
 def test_evaluation_finishes_at_the_winning_clear():
     """A recorded decision trace is a test input only. No weights or training data are loaded."""
-    import json
-    from pathlib import Path
-
     data = json.loads(Path(__file__).with_name("ante8.json").read_text())
     games = [(data["deck"], data["stake"])]
     seeds = [data["seed"]]

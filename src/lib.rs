@@ -12,7 +12,7 @@ use jackdaw_core::state::Phase;
 use jackdaw_env::action::{
     ActionType as T, FactoredAction as A, NUM_ACTION_TYPES as KINDS, Selection,
 };
-use jackdaw_env::env::{EnvConfig, GymEnv};
+use jackdaw_env::env::{DEFAULT_MAX_FREE_MOVES, EnvConfig, GymEnv};
 use jackdaw_env::mask::{ActionMask, Legality};
 use jackdaw_env::observation::Encoder;
 use jackdaw_env::reward::Reward;
@@ -78,7 +78,7 @@ impl Lane {
             max_steps: u64::MAX,
             end_on_win: END_ON_WIN,
             reward: Reward::None,
-            max_free_moves: None,
+            max_free_moves: Some(DEFAULT_MAX_FREE_MOVES),
         };
         let env = GymEnv::new(&spec(game, &seed.to_string()), cfg, seed)?;
         let mut lane = Self {
@@ -123,6 +123,12 @@ impl Lane {
     fn encode(&mut self, row: &mut [f32]) -> Result<(), String> {
         let (types, state) = row[META..].split_at_mut(KINDS);
         self.mask.compute(self.env.game(), Legality::Vanilla);
+        // Mirror GymEnv::refresh before enumerating our unsampled targets.
+        // Jackdaw tracks consecutive drags and which swap can continue the last one.
+        if self.env.free_moves_spent() {
+            self.mask
+                .forbid_free_moves_but(self.env.free_moves().carry());
+        }
         for t in T::ALL {
             if !self.mask.allows(t) {
                 continue;
@@ -502,6 +508,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<targets::TargetTable>()?;
     m.add("CPU_SIMD", cfg!(target_feature = "avx2"))?;
     m.add("END_ON_WIN", END_ON_WIN)?;
+    m.add("MAX_FREE_MOVES", DEFAULT_MAX_FREE_MOVES)?;
     m.add("META", META)?;
     m.add("FIRST_BLIND", 0)?;
     m.add("FIRST_ANTE", 7)?;

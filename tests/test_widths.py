@@ -30,6 +30,7 @@ def test_size_changes_both_layers_and_all_context_heads(size, width, tmp_path):
     with np.load(t.out / "latest.npz", allow_pickle=False) as d:
         assert metadata(d)["hidden"] == [width, width]
         rules = metadata(d)["rules"]
+        assert rules["max_free_moves"] == 10
         assert rules["blind_reward"] == 0.01
         assert rules["ante_reward"] == 0.0
         assert rules["win_bonus"] == 1.0

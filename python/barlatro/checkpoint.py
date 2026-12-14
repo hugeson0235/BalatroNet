@@ -20,7 +20,7 @@ SCHEMA = "barlatro-bernstein-1"
 RULES = {
     "action_version": n.ACTION_VERSION,
     "end_on_win": n.END_ON_WIN,
-    "max_free_moves": None,
+    "max_free_moves": n.MAX_FREE_MOVES,
     "credit": "once_per_ante_number_and_blind_slot_through_first_win",
     "blind_reward": rewards.BLIND / 100,
     "ante_reward": 0.0,

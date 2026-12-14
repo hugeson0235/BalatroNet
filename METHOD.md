@@ -44,7 +44,9 @@ The state has fixed-size slots for 12 hand cards, six Jokers, three consumables,
 
 ## How one move is sampled
 
-Jackdaw's flat Gym interface ordinarily samples up to 200 card combinations per action type and entity, and 500 moves overall. We read its public vanilla action mask and use `GymEnv.step_factored`, which can execute any move that Jackdaw offers before that sampling.
+Jackdaw's flat Gym interface ordinarily samples up to 200 card combinations per action type and entity, and 500 moves overall. We use `GymEnv.step_factored` to choose from all legal targets before that sampling. BalatroNet also disables Jackdaw's default cutoff of 10,000 decisions per game.
+
+Training, evaluation and replay use [Jackdaw's free-move rule](https://github.com/TylerFlar/jackdaw-balatro/blob/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975/docs/rl-guide.md#free-moves). Hand-card swaps, Joker swaps and sorts by rank or suit share a limit of 10 consecutive free moves. Each sort counts once. Moving the same card several slots in the same direction counts as one drag, even though each adjacent swap takes a separate policy decision. Reversing direction starts another drag. After move 10, only a continuation of that drag remains available among free moves. Any non-free action resets the count. Replaying a checkpoint's move history restores the count and the current drag.
 
 The policy can swap cards and sort the hand by rank or suit. Jackdaw scores played cards in hand order. For example, a level-one Pair of tens with a Mult Card followed by a Glass Card scores $30(2+4)\times 2=360$. Reversing the cards scores $30(2\times 2+4)=240$. The policy learns when to reorder cards through play.
 

@@ -38,7 +38,7 @@ def verify(path):
                     True,  # end_on_win
                     "blind_progress",
                     None,
-                    None,
+                    _core.DEFAULT_MAX_FREE_MOVES,
                 )
                 running[seed] = (g, x["game"], x["objective"], set())
             env, pair, objective, credited = running[seed]

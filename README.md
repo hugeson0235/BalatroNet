@@ -15,6 +15,10 @@ A Boss Blind pays the same **0.01** as any other Blind. The win bonus brings the
 
 Skipping a Blind earns zero. Hieroglyph and Petroglyph preserve the record of cleared slots, even if the boss changes. With `end_on_win=True`, the winning move earns its full reward and ends the game immediately. The next decision in that training slot starts a fresh game.
 
+## Free moves
+
+Joker swaps, hand-card swaps and hand sorts share Jackdaw's limit of **10 consecutive free moves**. Each sort or continuous drag counts once. The agent can finish the tenth drag. Playing, discarding or taking any other non-free action resets the count. All legal play and discard combinations remain available.
+
 ## Train Large on a GPU
 
 Use Python 3.12+, Git, a C toolchain and [rustup](https://rustup.rs/). The repository pins the Rust toolchain. In the virtual environment below, install a [CUDA build of PyTorch](https://pytorch.org/get-started/locally/) compatible with your GPU driver.
@@ -29,7 +33,7 @@ python -m pip install .
 python -c 'import torch; print(torch.cuda.get_device_name(0))'
 ```
 
-Start with an empty output directory. Checkpoints trained with the old Ante bonus are incompatible with this reward. The trainer saves after the first update and every 16 updates thereafter.
+Start with an empty output directory. Resuming requires a checkpoint with the same rewards and free-move limit. The trainer saves after the first update and every 16 updates thereafter.
 
 ```bash
 python -u -m barlatro.pair --size large --device cuda --out runs/large
