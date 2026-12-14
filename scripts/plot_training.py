@@ -1,4 +1,4 @@
-"""Plot training logs from the three curriculum learners."""
+"""Plot training logs for the Transformer or MLP baselines."""
 
 import argparse
 import json
@@ -12,10 +12,17 @@ from matplotlib import pyplot as plt
 
 
 def plot(training, out):
+    colors = {
+        "transformer": "#2463A6",
+        "small": "#087F78",
+        "medium": "#C14D16",
+        "large": "#4E4AB5",
+    }
+    available = [size for size in colors if (training / size / "events.jsonl").is_file()]
+    if not available:
+        raise ValueError(f"No training logs found under {training}")
     fig, axes = plt.subplots(2, 2, figsize=(11, 7), sharex=True, layout="constrained")
-    for size, color in zip(
-        ("small", "medium", "large"), ("#087F78", "#C14D16", "#4E4AB5"), strict=True
-    ):
+    for size in available:
         with (training / size / "events.jsonl").open() as f:
             data = [
                 d
@@ -39,7 +46,7 @@ def plot(training, out):
             ax.plot(
                 x[window - 1 :],
                 smooth,
-                color=color,
+                color=colors[size],
                 label=size.title(),
                 lw=1.8,
                 marker="." if len(data) < 12 else None,

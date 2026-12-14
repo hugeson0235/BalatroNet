@@ -5,6 +5,7 @@ mod features;
 mod games;
 mod reward;
 mod targets;
+mod tokens;
 use features::{Features, Hand, STATE, WIDTH};
 use games::{GameId, spec};
 use jackdaw_core::card::{Card, Facing};
@@ -64,6 +65,7 @@ struct Lane {
     encoder: Encoder,
     options: Vec<A>,
     features: Vec<Features>,
+    tokens: Option<tokens::Tokens>,
     finished: bool,
 }
 
@@ -72,6 +74,7 @@ impl Lane {
         seed: u64,
         game: GameId,
         (episodes, history): Episode,
+        tokenized: bool,
         row: &mut [f32],
     ) -> Result<Self, String> {
         let cfg = EnvConfig {
@@ -93,6 +96,7 @@ impl Lane {
             encoder: Encoder::new(),
             options: Vec::new(),
             features: Vec::new(),
+            tokens: tokenized.then(tokens::Tokens::default),
             finished: false,
         };
         if episodes > 0 {
@@ -147,7 +151,12 @@ impl Lane {
         if !types.contains(&1.) {
             return Err("No action available in a live game".into());
         }
-        features::state(&mut self.encoder, &self.env.game().gs, self.game, state);
+        let gs = &self.env.game().gs;
+        if let Some(tokens) = &mut self.tokens {
+            tokens.encode(&mut self.encoder, gs, self.game, state);
+        } else {
+            features::state(&mut self.encoder, gs, self.game, state);
+        }
         Ok(())
     }
     fn targets(&mut self, kind: usize) {
@@ -155,15 +164,29 @@ impl Lane {
         self.options.clear();
         if self.finished {
             // One inert padding row for a *completed* fixed evaluation lane.
-            self.features.push([0; WIDTH]);
+            if let Some(tokens) = &mut self.tokens {
+                tokens.targets.clear();
+                tokens.targets.push([0; tokens::REFS]);
+            } else {
+                self.features.push([0; WIDTH]);
+            }
             return;
         }
         let game = self.env.game();
         actions::list(game, &self.mask, T::ALL[kind], &mut self.options);
-        let h = Hand::of(&game.gs);
-        self.features
-            .extend(self.options.iter().map(|&a| h.record(&game.gs, a)));
+        if let Some(tokens) = &mut self.tokens {
+            tokens.index_targets(&game.gs, &self.options);
+        } else {
+            let h = Hand::of(&game.gs);
+            self.features
+                .extend(self.options.iter().map(|&a| h.record(&game.gs, a)));
+        }
     }
+
+    fn target_count(&self) -> usize {
+        if self.finished { 1 } else { self.options.len() }
+    }
+
     fn transition(&mut self, ix: usize, row: &mut [f32], auto: bool) -> Result<(), String> {
         row.fill(0.);
         if self.finished {
@@ -200,6 +223,9 @@ impl Lane {
         if done {
             if !auto {
                 self.finished = true;
+                if let Some(tokens) = &mut self.tokens {
+                    tokens.entities.clear();
+                }
                 row[META] = 1.;
                 return Ok(());
             }
@@ -223,19 +249,21 @@ struct Batch {
     pool: rayon::ThreadPool,
     auto: bool,
     prepared: bool,
-    buffer: Vec<Features>,
+    tokenized: bool,
+    buffer: Vec<u8>,
 }
 
 #[pymethods]
 impl Batch {
     #[new]
-    #[pyo3(signature=(seeds,games,threads=2,auto=true,*,episodes=None))]
+    #[pyo3(signature=(seeds,games,threads=2,auto=true,*,episodes=None,tokenized=false))]
     fn new(
         seeds: Vec<u64>,
         games: Vec<GameId>,
         threads: usize,
         auto: bool,
         episodes: Option<Vec<Episode>>,
+        tokenized: bool,
     ) -> PyResult<Self> {
         if seeds.is_empty()
             || seeds.len() != games.len()
@@ -267,7 +295,9 @@ impl Batch {
                     .zip(games)
                     .zip(episodes)
                     .zip(rows.par_chunks_mut(ROW))
-                    .map(|(((seed, game), episode), row)| Lane::new(seed, game, episode, row))
+                    .map(|(((seed, game), episode), row)| {
+                        Lane::new(seed, game, episode, tokenized, row)
+                    })
                     .collect::<Result<Vec<_>, String>>()
             })
             .map_err(PyRuntimeError::new_err)?;
@@ -277,12 +307,38 @@ impl Batch {
             pool,
             auto,
             prepared: false,
+            tokenized,
             buffer: Vec::new(),
         })
     }
     fn observe<'py>(&self, py: Python<'py>) -> Bound<'py, PyByteArray> {
         PyByteArray::new(py, bytemuck::cast_slice(&self.rows))
     }
+    /// Compact observation batch. Only the longest live sequence determines padding.
+    fn tokens<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyByteArray>> {
+        if !self.tokenized {
+            return Err(PyValueError::new_err("Use a tokenized batch"));
+        }
+        let entities = |l: &Lane| l.tokens.as_ref().unwrap().entities.len();
+        let longest = self.lanes.iter().map(entities).max().unwrap_or(0);
+        let stride = (tokens::PREFIX + longest * tokens::WIDTH) * size_of::<f32>();
+        PyByteArray::new_with(py, stride * self.lanes.len(), |buf| {
+            for ((lane, row), out) in self
+                .lanes
+                .iter()
+                .zip(self.rows.as_chunks::<ROW>().0)
+                .zip(buf.chunks_exact_mut(stride))
+            {
+                let prefix = bytemuck::cast_slice(&row[META..META + tokens::PREFIX]);
+                let data = bytemuck::cast_slice(&lane.tokens.as_ref().unwrap().entities);
+                out[..prefix.len()].copy_from_slice(prefix);
+                out[prefix.len()..prefix.len() + data.len()].copy_from_slice(data);
+                out[prefix.len() + data.len()..].fill(0);
+            }
+            Ok(())
+        })
+    }
+
     fn targets<'py>(
         &mut self,
         py: Python<'py>,
@@ -307,20 +363,26 @@ impl Batch {
                     .for_each(|(l, k)| l.targets(k));
             })
         });
-        let counts: Vec<_> = self.lanes.iter().map(|l| l.features.len()).collect();
+        let counts: Vec<_> = self.lanes.iter().map(Lane::target_count).collect();
         if counts.contains(&0) {
             return Err(PyRuntimeError::new_err("Legal type has no targets"));
         }
         self.buffer.clear();
-        self.buffer.reserve(counts.iter().sum());
+        let width = if self.tokenized {
+            tokens::REFS * size_of::<u32>()
+        } else {
+            WIDTH
+        };
+        self.buffer.reserve(counts.iter().sum::<usize>() * width);
         for l in &self.lanes {
-            self.buffer.extend_from_slice(&l.features);
+            let bytes = match &l.tokens {
+                Some(t) => bytemuck::cast_slice(&t.targets),
+                None => bytemuck::cast_slice(&l.features),
+            };
+            self.buffer.extend_from_slice(bytes);
         }
         self.prepared = true;
-        Ok((
-            counts,
-            PyByteArray::new(py, bytemuck::cast_slice(&self.buffer)),
-        ))
+        Ok((counts, PyByteArray::new(py, &self.buffer)))
     }
     fn choices(&self, lane: usize) -> PyResult<Vec<Move>> {
         if !self.prepared {
@@ -341,7 +403,7 @@ impl Batch {
             || choices
                 .iter()
                 .zip(&self.lanes)
-                .any(|(&i, l)| i >= l.features.len())
+                .any(|(&i, l)| i >= l.target_count())
         {
             return Err(PyValueError::new_err(
                 "Expected a legal target of the chosen type per lane",
@@ -390,7 +452,9 @@ impl Batch {
             .into_iter()
             .zip(games)
             .zip(rows.as_chunks_mut::<ROW>().0)
-            .map(|((seed, game), row)| Lane::new(seed, game, Episode::default(), row))
+            .map(|((seed, game), row)| {
+                Lane::new(seed, game, Episode::default(), self.tokenized, row)
+            })
             .collect::<Result<Vec<_>, String>>()
             .map_err(PyRuntimeError::new_err)?;
         for ((i, lane), row) in indices
@@ -520,6 +584,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("ACTIONS", names.to_vec())?;
     m.add("TAGS", jackdaw_data::TAGS.len())?;
     m.add("BLINDS", jackdaw_data::BLINDS.len())?;
+    m.add("TOKEN_PREFIX", tokens::PREFIX)?;
+    m.add("TOKEN_WIDTH", tokens::WIDTH)?;
+    m.add("REFERENCE_WIDTH", tokens::REFS)?;
     m.add("STATE", STATE)?;
     m.add("KINDS", KINDS)?;
     m.add("WIDTH", WIDTH)?;

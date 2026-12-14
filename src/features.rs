@@ -1,6 +1,7 @@
 //! Observations and unordered set descriptors. The same representation is
 //! used for every selection, whether played, discarded or targeted by an item.
 //! No outcome lookahead, hand classification, item valuations or move scores.
+use crate::games::GameId;
 use jackdaw_core::card::{Card, Facing};
 use jackdaw_core::state::GameState;
 use jackdaw_data::CenterSet;
@@ -31,7 +32,7 @@ pub fn target(gs: &GameState, a: FactoredAction) -> Option<&Card> {
     .filter(|c| visible(c))
 }
 
-fn center(c: &Card) -> u16 {
+pub(crate) fn center(c: &Card) -> u16 {
     if visible(c) { c.center.0 + 1 } else { 0 }
 }
 
@@ -39,13 +40,13 @@ fn center(c: &Card) -> u16 {
 /// the frequency of category sizes, invariant to a relabeling of categories.
 #[derive(Clone, Copy, Default)]
 pub struct Hand {
-    ranks: [u8; 13],
-    suits: [u8; 4],
+    ranks: [usize; 13],
+    suits: [usize; 4],
 }
-fn frequency(counts: &[u8], out: &mut [u8]) {
+fn frequency(counts: &[usize], out: &mut [u8]) {
     for &n in counts {
         if n > 0 {
-            let i = (n as usize - 1).min(out.len() - 1);
+            let i = (n - 1).min(out.len() - 1);
             out[i] = out[i].saturating_add(32);
         }
     }
@@ -103,7 +104,7 @@ impl Hand {
                 .iter_mut()
                 .zip(subset.ranks.iter().chain(&subset.suits))
             {
-                *x = n.saturating_mul(32);
+                *x = n.saturating_mul(32).min(255) as u8;
             }
             frequency(&subset.ranks, &mut f[17..22]);
             frequency(&subset.suits, &mut f[22..27]);
@@ -168,13 +169,8 @@ pub fn state(encoder: &mut Encoder, gs: &GameState, (deck, stake): (u8, u8), out
         *x /= 10.;
     }
     out[696..].fill(0.);
-    out[695 + deck as usize] = 1.;
-    out[710 + stake as usize] = 1.;
-    out[719] = gs
-        .blind
-        .as_ref()
-        .and_then(|b| b.key)
-        .map_or(0., |b| (b.0 + 1) as f32);
+    deck_stake((deck, stake), &mut out[696..719]);
+    out[719] = blind(gs);
     let v = &gs.areas;
     for (i, c) in v.jokers().iter().take(6).enumerate() {
         out[720 + i] = center(c) as f32;
@@ -195,8 +191,24 @@ pub fn state(encoder: &mut Encoder, gs: &GameState, (deck, stake): (u8, u8), out
     for (i, c) in v.pack_cards().iter().take(5).enumerate() {
         out[739 + i] = center(c) as f32;
     }
+    hand_counts(gs, &mut out[744..768]);
+}
+
+pub(crate) fn deck_stake((deck, stake): GameId, out: &mut [f32]) {
+    out[deck as usize - 1] = 1.;
+    out[14 + stake as usize] = 1.;
+}
+
+pub(crate) fn blind(gs: &GameState) -> f32 {
+    gs.blind
+        .as_ref()
+        .and_then(|b| b.key)
+        .map_or(0., |b| (b.0 + 1) as f32)
+}
+
+pub(crate) fn hand_counts(gs: &GameState, out: &mut [f32]) {
     let hand = Hand::of(gs);
-    for (x, &n) in out[744..761]
+    for (x, &n) in out[..17]
         .iter_mut()
         .zip(hand.ranks.iter().chain(&hand.suits))
     {
@@ -205,7 +217,7 @@ pub fn state(encoder: &mut Encoder, gs: &GameState, (deck, stake): (u8, u8), out
     let mut sizes = [0; 7];
     frequency(&hand.ranks, &mut sizes[..4]);
     frequency(&hand.suits, &mut sizes[4..]);
-    for (x, n) in out[761..].iter_mut().zip(sizes) {
+    for (x, n) in out[17..].iter_mut().zip(sizes) {
         *x = f32::from(n) / 64.;
     }
 }

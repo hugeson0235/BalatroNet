@@ -11,6 +11,7 @@ from .sample import dense_draw, draw, groups
 
 DEPTH = 32
 WIDTHS = {"small": 128, "medium": 256, "large": 512}
+MODELS = (*WIDTHS, "transformer")
 
 
 def small(head, scale):
@@ -19,7 +20,43 @@ def small(head, scale):
     return head
 
 
-class Policy(nn.Module):
+class ActorCritic(nn.Module):
+    """Shared probability calculation for either state and target representation."""
+
+    tokenized = False
+    use_cpu_kernel = False
+
+    @property
+    def device(self):
+        return self.kind.weight.device
+
+    def loss_inputs(self, obs, kinds, features=None, owner=None, picks=None, *, packed=None):
+        """Joint log probability, entropy estimate and state value for PPO."""
+        h, logits, v = self.encode(obs)
+        types = logits.log_softmax(1)
+        kind_logp = types.gather(1, kinds[:, None]).squeeze(1)
+        kind_entropy = -(types.exp() * types).sum(1)
+        if packed is not None:
+            from .cpu import train_targets
+
+            target_logp, target_entropy = train_targets(
+                self._queries(h, kinds), self.project, self.item, *packed
+            )
+        else:
+            scores = self.scores(h, kinds, features, owner)
+            # A stable segmented log-softmax, with one segment per sampled type.
+            zeros = torch.zeros_like(v)
+            high = zeros.scatter_reduce(0, owner, scores.detach(), "amax", include_self=False)
+            z = scores - high.index_select(0, owner)
+            e = z.exp()
+            total = zeros.scatter_add(0, owner, e)
+            log_z = total.log()
+            target_logp = z.index_select(0, picks) - log_z
+            target_entropy = log_z - zeros.scatter_add(0, owner, z * e) / total
+        return kind_logp + target_logp, kind_entropy + target_entropy, v
+
+
+class Policy(ActorCritic):
     def __init__(self, size="small"):
         super().__init__()
         if size not in WIDTHS:
@@ -45,10 +82,6 @@ class Policy(nn.Module):
         for emb in (self.item, self.ids, self.blind):
             with torch.no_grad():
                 emb.weight[1:].normal_(0.0, 0.10)
-
-    @property
-    def device(self):
-        return self.kind.weight.device
 
     def encode(self, obs):
         """Policy input excludes all transition metadata and environment seeds."""
@@ -82,30 +115,27 @@ class Policy(nn.Module):
         logits = (chosen.index_select(0, owner) * encoded).sum(1).float()
         return logits
 
-    def loss_inputs(self, obs, kinds, features=None, owner=None, picks=None, *, packed=None):
-        """Joint log probability, entropy estimate and state value for PPO."""
-        h, logits, v = self.encode(obs)
-        types = logits.log_softmax(1)
-        kind_logp = types.gather(1, kinds[:, None]).squeeze(1)
-        kind_entropy = -(types.exp() * types).sum(1)
-        if packed is not None:
-            from .cpu import train_targets
 
-            target_logp, target_entropy = train_targets(
-                self._queries(h, kinds), self.project, self.item, *packed
-            )
-        else:
-            scores = self.scores(h, kinds, features, owner)
-            # A stable segmented log-softmax, with one segment per sampled type.
-            zeros = torch.zeros_like(v)
-            high = zeros.scatter_reduce(0, owner, scores.detach(), "amax", include_self=False)
-            z = scores - high.index_select(0, owner)
-            e = z.exp()
-            total = zeros.scatter_add(0, owner, e)
-            log_z = total.log()
-            target_logp = z.index_select(0, picks) - log_z
-            target_entropy = log_z - zeros.scatter_add(0, owner, z * e) / total
-        return kind_logp + target_logp, kind_entropy + target_entropy, v
+def make_policy(size):
+    if size == "transformer":
+        from .transformer import TransformerPolicy
+
+        return TransformerPolicy()
+    return Policy(size)
+
+
+def architecture(size):
+    if size == "transformer":
+        from .transformer import ARCHITECTURE
+
+        return {"transformer": ARCHITECTURE}
+    return {"hidden": [WIDTHS[size]] * 2}
+
+
+def state_input(net, env, frame):
+    if net.tokenized:
+        return np.frombuffer(env.tokens(), np.float32).reshape(len(frame), -1)
+    return frame[:, n.META :]
 
 
 @dataclass
@@ -116,16 +146,21 @@ class Sample:
     features: np.ndarray
     values: np.ndarray
     logp: np.ndarray
+    state: np.ndarray
 
 
 @torch.inference_mode()
 def act(net, env, frame, uniforms):
     device = net.device
-    obs = torch.as_tensor(frame[:, n.META :], device=device)
+    state = state_input(net, env, frame)
+    obs = torch.as_tensor(state, device=device)
     h, logits, values = net.encode(obs)
     kinds, logp = dense_draw(logits.cpu().numpy(), uniforms[0])
     counts, buf = env.targets(kinds.tolist())
-    features = np.frombuffer(buf, np.uint8).reshape(-1, n.WIDTH)
+    if net.tokenized:
+        features = np.frombuffer(buf, np.int32).reshape(-1, n.REFERENCE_WIDTH)
+    else:
+        features = np.frombuffer(buf, np.uint8).reshape(-1, n.WIDTH)
     start, owner = groups(counts)
     kinds_tensor = torch.as_tensor(kinds, device=device)
     if net.use_cpu_kernel and not torch.is_autocast_enabled("cpu"):
@@ -143,5 +178,11 @@ def act(net, env, frame, uniforms):
         )
     choices, conditional = draw(scores.cpu().numpy(), start, owner, uniforms[1])
     return Sample(
-        kinds, np.asarray(counts), choices, features, values.cpu().numpy(), logp + conditional
+        kinds,
+        np.asarray(counts),
+        choices,
+        features,
+        values.cpu().numpy(),
+        logp + conditional,
+        state,
     )

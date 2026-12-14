@@ -1,6 +1,6 @@
 # How BalatroNet learns
 
-Each model learns from the actions it samples in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). The three models have separate weights and optimizers. Each begins with fresh games, the same training seeds and the same schedule. A decision is one simulator action, such as playing a hand, buying a Joker or swapping two cards.
+Each model learns from the actions it samples in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975). The Transformer and optional MLP baselines have separate weights and optimizers. Fresh runs use the same initial deals, training seed and curriculum. A decision is one simulator action, such as playing a hand, buying a Joker or swapping two cards.
 
 ## First clears and victory
 
@@ -38,9 +38,19 @@ Only a newly started game takes the scheduled stake. No ongoing game resets when
 
 The Rust adapter uses Jackdaw's player-view encoder. It removes the encoder's best-hand flags, score suggestions and draw analysis. The inputs include public blind progress, money, hands and discards remaining, cards, hand levels, vouchers, inventory, the shop, the current pack, deck and stake. The network also sees which action types are available.
 
-For the current hand, features include rank and suit counts. When describing a selection, we count how often each rank and suit appears in the selected and remaining cards. We include positions, adjacent-rank counts and visible modifiers. These are descriptions of the cards. No function assigns a hand type, expected payoff or strategic priority to a selection. For example, the frequency histogram can represent two ranks that appear twice without saying whether to keep them together. The policy learns those preferences through play.
+The [Transformer adapter](src/tokens.rs) builds one sequence per decision. The global token combines 310 numeric inputs and a learned blind embedding. The numeric inputs are 23 action flags, 235 Jackdaw features with the final 24 hint fields zeroed, five area counts, 23 deck and stake indicators, and 24 summaries of visible hand ranks and suits. The current state is observed afresh at each decision. The encoder has no memory of earlier turns.
 
-The state has fixed-size slots for 12 hand cards, six Jokers, three consumables, ten shop entries and five pack cards. Overall counts and selected targets can describe cards past those slots. This is a representational limit in large inventories. It never shortens the legal action list. Face-down identities are hidden. The simulator's legality mask can still reveal that an action is possible. Seeds, future draws, future shops and transition statistics do not enter the policy.
+| Area | Numeric features per entity | Order |
+|---|---:|---|
+| Hand | 15 | Current hand order |
+| Jokers | 15 | Current Joker order |
+| Consumables | 7 | Inventory order |
+| Shop | 9 | Stock, vouchers, then boosters |
+| Pack | 15 | Pack order |
+
+Each area has its own input projection. The model adds embeddings for area and visible card identity, plus a sinusoidal position that starts at zero in each area. This lets the model distinguish the same cards in different orders, including swaps that change the sequence of scoring effects. Face-down cards keep only area and position. Legality can still reveal that an action is possible. Seeds, future draws, future shops and transition statistics stay outside the policy.
+
+Every entity gets a token. The adapter pads the current game batch for inference and the current rollout for PPO. A key mask excludes padding in every attention layer, and targets only reference real entities. A game with no entities still has its global token. There is no learned maximum position. Memory grows with the longest sequence and with the number of legal targets.
 
 ## How one move is sampled
 
@@ -64,7 +74,19 @@ The training log probability adds the logarithms of the two factors. Every offer
 
 The baseline samples a legal type uniformly, then a legal target uniformly. This matches the agent's decision structure. It is different from uniform sampling over all complete moves.
 
-## What is learned
+## Transformer actor and critic
+
+The [shared encoder](python/barlatro/transformer.py) has **1,102,680 trainable parameters including its heads**. Four bidirectional blocks operate on 128-dimensional tokens. Each block uses pre-LayerNorm, four attention heads of width 32, residual connections and a 128 → 512 → 128 feed-forward layer with GELU. Dropout is zero. A final LayerNorm precedes the heads.
+
+The global token produces 23 action logits, a scalar value estimate and a 64-dimensional query for each action type. For the sampled type the adapter supplies one row per legal candidate. A row identifies the selected hand cards, the source item or card, the other card in a swap and the number of cards selected. For example, using a Tarot card on two hand cards refers to all three entities in their current positions. The five hand references per candidate reflect Jackdaw's limit on a single vanilla selection. A larger hand still contributes every token. The pinned simulator stores selection indices as unsigned bytes.
+
+Three learned projections map contextual entity tokens to 64 dimensions for the selected cards, source and swap partner. The model sums the corresponding vectors, adds an embedding of the selection size and applies SiLU. The target score is the dot product with the sampled type's query divided by $\sqrt{64}$. Within a selection the sum is invariant to enumeration order. The card representations retain their original positions.
+
+To limit peak memory, the model scores up to 65,536 candidates at a time and recomputes intermediate activations for large groups during backpropagation. Normalization always spans the complete legal group for each decision. PPO stores the original inputs and references and runs the encoder again on every pass, so both heads train the same token representations.
+
+## MLP baselines
+
+The MLPs use fixed observation slots for 12 hand cards, six Jokers, three consumables, ten shop entries and five pack cards. Their selection features include rank and suit frequencies in the selected and remaining cards, positions, adjacent ranks and visible modifiers. These fixed slots apply only to the MLP state encoder. All architectures use the same legal move enumeration.
 
 The two hidden layers have equal width within a model. Small uses 128 → 128 (239,438 trainable parameters), Medium uses 256 → 256 (494,158) and Large uses 512 → 512 (1,101,902). All three use the same 840 input features. The type, value and query heads read the second layer. These parameter counts include every embedding and head.
 
@@ -120,7 +142,7 @@ $$
 
 Here $L_{\mathrm{clip}}$ is the negative clipped policy objective above, $R_t$ is the value target and $H_t$ is the entropy estimate. These are the only training terms. Entropy is computed over legal types and the target distribution of the sampled type. An epoch with mean approximate KL above twice the target ends the optimization pass. The learning rate adapts to the observed divergence. Every run records its own actual settings.
 
-### Optional CPU acceleration
+### Optional MLP acceleration on CPU
 
 A build compiled with AVX2 can score complete groups of targets using a Rust implementation of the same 32-channel linear layer, item embedding, SiLU and query dot product. For a local x86-64 build on a machine with AVX2, install in a fresh environment using `RUSTFLAGS="-Ctarget-cpu=native" python -m pip install --no-cache-dir ".[dev]"`. Use the resulting binary only on compatible CPUs. On this host, `OMP_WAIT_POLICY=PASSIVE` reduces contention between the simulator and PyTorch's worker threads.
 
@@ -129,13 +151,13 @@ The scorer uses the exact zeros of the input features to skip multiplications by
 
 ## Evaluation and reproducibility
 
-The [comparison](python/barlatro/compare.py) checks training settings and decision counts. Evaluation gives each deck–stake pair the same number of games. Models sample actions on the same seeds using uniforms keyed by game seed and decision number. The random baseline samples a legal action type and then a legal target uniformly. A new seed replaces a completed game immediately.
+Use `barlatro.evaluate` for individual Transformer or MLP checkpoints. The [three-way MLP comparison](python/barlatro/compare.py) checks training settings and decision counts. Evaluation gives each deck–stake pair the same number of games. Models sample actions on the same seeds using uniforms keyed by game seed and decision number. The random baseline samples a legal action type and then a legal target uniformly. A new seed replaces a completed game immediately.
 
 Win rates have 95% Wilson intervals. Each paired report measures the larger model minus the smaller one on the same deals. It uses an exact McNemar test on the games that only one agent won. For other metrics, the size summary subtracts within deal before computing the mean and a normal approximation to its 95% interval. These exploratory intervals describe variability across game seeds with one training seed.
 
-Training snapshots contain model weights, Adam moments, the current learning rate, random generator state, curriculum update, live deck and stake IDs, episode counters and the action history of each unfinished game. Replay reconstructs these games and verifies both observations and credit histories. The [independent verifier](python/barlatro/replay.py) checks traces using the upstream Jackdaw Python extension.
+Training snapshots contain model weights, Adam moments, the current learning rate, random generator state, curriculum update, live deck and stake IDs, episode counters and the action history of each unfinished game. Replay reconstructs these games and verifies both observations and credit histories. The [independent verifier](python/barlatro/replay.py) checks traces using the upstream Jackdaw Python extension. Install that extension separately from the pinned Jackdaw revision for the replay command.
 
 ```bash
-python -m barlatro.evaluate --model runs/bernstein/small/latest.npz --episodes 1 --trace runs/example.jsonl
+python -m barlatro.evaluate --model "$OUT/transformer/latest.npz" --episodes 1 --trace runs/example.jsonl
 python -m barlatro.replay runs/example.jsonl
 ```

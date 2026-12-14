@@ -13,7 +13,7 @@ import torch
 from . import _native as n
 from . import rewards
 from .curriculum import OBJECTIVE
-from .policy import WIDTHS, Policy
+from .policy import MODELS, architecture, make_policy, state_input
 from .sample import rows
 
 SCHEMA = "barlatro-bernstein-1"
@@ -32,7 +32,7 @@ RULES = {
 
 
 def observation_id(tr):
-    return hashlib.sha256(tr.frame[:, n.META :].tobytes()).hexdigest()
+    return hashlib.sha256(state_input(tr.net, tr.sim, tr.frame).tobytes()).hexdigest()
 
 
 def credit_id(tr):
@@ -55,7 +55,7 @@ def save(tr):
         "schema": SCHEMA,
         "rules": RULES,
         "settings": asdict(tr.cfg),
-        "hidden": [WIDTHS[tr.cfg.size]] * 2,
+        **architecture(tr.cfg.size),
         "updates": tr.updates,
         "steps": tr.steps,
     }
@@ -82,8 +82,8 @@ def metadata(data):
     if info.get("settings", {}).get("reward") != OBJECTIVE:
         raise ValueError("Missing or invalid reward objective")
     size = info["settings"].get("size")
-    if size not in WIDTHS or info.get("hidden") != [WIDTHS[size]] * 2:
-        raise ValueError("Missing or inconsistent model widths")
+    if size not in MODELS or any(info.get(k) != v for k, v in architecture(size).items()):
+        raise ValueError("Missing or inconsistent model architecture")
     return info
 
 
@@ -101,7 +101,7 @@ def weights(net, data):
 def load(path, device="cpu"):
     with np.load(Path(path), allow_pickle=False) as data:
         info = metadata(data)
-        net = Policy(info["settings"]["size"])
+        net = make_policy(info["settings"]["size"])
         net.reward = info["settings"]["reward"]
         weights(net, data)
         return net.to(device).eval()

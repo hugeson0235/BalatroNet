@@ -11,7 +11,7 @@ import torch
 from . import _native as n
 from .curriculum import OBJECTIVE, UPDATES, distribution, planned_stakes, progress
 from .games import schedule
-from .policy import WIDTHS, Policy, act
+from .policy import MODELS, act, make_policy, state_input
 from .rewards import credited_ante, total
 from .sample import groups, rows
 
@@ -36,8 +36,8 @@ class Settings:
     threads: int = 3
 
     def __post_init__(self):
-        if self.size not in WIDTHS:
-            raise ValueError("Choose small, medium or large")
+        if self.size not in MODELS:
+            raise ValueError(f"Expected one of {MODELS}")
         if self.reward != OBJECTIVE:
             raise ValueError(f"Only the {OBJECTIVE} reward is supported")
         if self.envs <= 0 or self.envs % 15:
@@ -82,7 +82,7 @@ class Trainer:
         self.device = torch.device(device)
         self.rng = np.random.default_rng(cfg.seed)
         torch.manual_seed(cfg.seed)
-        self.net = Policy(cfg.size).to(self.device)
+        self.net = make_policy(cfg.size).to(self.device)
         self.net.reward = cfg.reward
         self.lr = cfg.learning_rate
         self.optim = torch.optim.Adam(
@@ -103,6 +103,7 @@ class Trainer:
             games,
             threads=c.threads,
             episodes=episodes,
+            tokenized=self.net.tokenized,
         )
 
     @property
@@ -133,17 +134,16 @@ class Trainer:
         p = progress(self.updates, c.curriculum_updates)
         plan = planned_stakes(c.envs, p, self.updates)
         self.sim.next_stakes(plan)
-        states = []
         samples = []
         transitions = []
         for _ in range(c.horizon):
-            states.append(self.frame[:, n.META :])
             s = act(self.net, self.sim, self.frame, self.rng.random((2, c.envs)))
             samples.append(s)
             self.frame = rows(self.sim.step(s.choices.tolist()))
             transitions.append(self.frame[:, : n.META])
         metadata = np.stack(transitions)
-        final = self.net.encode(torch.as_tensor(self.frame[:, n.META :], device=self.device))[2]
+        last = state_input(self.net, self.sim, self.frame)
+        final = self.net.encode(torch.as_tensor(last, device=self.device))[2]
         values = np.stack([s.values for s in samples] + [final.cpu().numpy()])
         reward = reward_events(metadata)
         adv = advantages(reward, metadata[:, :, 1], values, c.gae_lambda, c.discount)
@@ -186,8 +186,18 @@ class Trainer:
             "adv_std": float(adv.std()),
         }
         arrays = np.stack((cat("logp"), normalized, targets), axis=1)
+        # Keep raw player observations. PPO recomputes the encoder on every
+        # pass, so gradients flow through the tokens used to score targets.
+        if self.net.tokenized:
+            width = max(s.state.shape[1] for s in samples)
+            padded = np.zeros((c.horizon, c.envs, width), dtype=np.float32)
+            for dst, sample in zip(padded, samples, strict=True):
+                dst[:, : sample.state.shape[1]] = sample.state
+            states = padded.reshape(-1, width)
+        else:
+            states = cat("state")
         return (
-            np.concatenate(states),
+            states,
             kinds,
             cat("features"),
             counts,
@@ -265,12 +275,16 @@ class Trainer:
         return result
 
     def update(self):
+        if self.device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats(self.device)
         start = time.perf_counter()
         args, info = self.collect()
         split = time.perf_counter()
         metrics = self.learn(*args)
         finish = time.perf_counter()
         self.updates += 1
+        if self.device.type == "cuda":
+            metrics["cuda_peak_bytes"] = torch.cuda.max_memory_allocated(self.device)
         return self.record(
             "update",
             **info,
@@ -306,7 +320,7 @@ def main(argv=None):
         if k == "reward":
             continue
         if k == "size":
-            opts = WIDTHS
+            opts = MODELS
             p.add_argument("--" + k, type=str.lower, choices=opts, help=f"Default {v}")
         else:
             p.add_argument("--" + k.replace("_", "-"), type=type(v), help=f"Default {v}")

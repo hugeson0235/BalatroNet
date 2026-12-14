@@ -43,7 +43,13 @@ def evaluate(
         b = min(batch, count - offset)
         ids = np.arange(offset, offset + b)
         seeds = np.arange(start + offset, start + offset + b, dtype=np.uint64)
-        env = n.Batch(seeds.tolist(), games[offset : offset + b], threads=threads, auto=False)
+        env = n.Batch(
+            seeds.tolist(),
+            games[offset : offset + b],
+            threads=threads,
+            auto=False,
+            tokenized=getattr(net, "tokenized", False),
+        )
         obs = rows(env.observe())
         live = np.ones(b, bool)
         step = np.zeros(b, dtype=np.uint64)

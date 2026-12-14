@@ -1,4 +1,4 @@
-"""Train one or all network sizes on the same White-to-Gold curriculum."""
+"""Train the Transformer or MLP baselines on the White-to-Gold curriculum."""
 
 import argparse
 import hashlib
@@ -13,7 +13,7 @@ import torch
 from .checkpoint import RULES, credit_id, observation_id
 from .curriculum import UPDATES
 from .evaluate import aggregate, evaluate
-from .policy import WIDTHS
+from .policy import MODELS, WIDTHS, architecture
 from .rewards import total
 from .train import Settings, Trainer
 
@@ -64,7 +64,7 @@ def prepare_sizes(out, device, threads, resume=None, size="all", duration=None):
         tr.record(
             "resume" if resume else "start",
             settings=asdict(tr.cfg),
-            hidden=[WIDTHS[tr.cfg.size]] * 2,
+            **architecture(tr.cfg.size),
             parameters=sum(p.numel() for p in tr.net.parameters()),
             rules=RULES,
             device=str(tr.device),
@@ -93,7 +93,13 @@ def checkpoint(out, runs, update, final):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--size", choices=[*WIDTHS, "all"], type=str.lower, default="all")
+    p.add_argument(
+        "--size",
+        choices=[*MODELS, "all"],
+        type=str.lower,
+        default="transformer",
+        help="Default transformer. Use all for the three MLP baselines.",
+    )
     p.add_argument("--out", type=Path, required=True, help="New directory for training output")
     p.add_argument("--resume", type=Path, help="Root containing size/resume.npz for each learner")
     p.add_argument(
@@ -148,6 +154,8 @@ def main(argv=None):
             data[key] = {
                 k: event[k]
                 for k in (
+                    "decisions_per_second",
+                    "batches",
                     "reward",
                     "episodes",
                     "wins",
