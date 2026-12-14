@@ -53,9 +53,7 @@ def test_change_stakes_only_on_next_game_and_resume(tmp_path):
     assert r["curriculum_progress"] == 0.5
     assert sum(r["stake_decisions"]) == 3840 and sum(r["stake_decisions"][1:]) > 0
     assert [d for d, s in t.sim.games()] == list(range(1, 16)) * 8
-    assert r["reward"] == pytest.approx(
-        0.01 * r["credited_blinds"] + 0.05 * r["credited_antes"] + r["win_events"]
-    )
+    assert r["reward"] == pytest.approx(0.01 * r["credited_blinds"] + r["win_events"])
     t.save()
     b = Trainer.resume(t.out / "resume.npz", tmp_path / "again", "cpu")
     assert b.sim.games() == t.sim.games()
@@ -86,8 +84,8 @@ def test_winning_blind_pays_before_training_resets_to_next_stake():
         log.append(rows(b.step([choice]))[0].copy())
     a = np.stack(log)
     r = reward_events(a)
-    assert r[-1] == pytest.approx(1.06)
-    assert r.sum() == pytest.approx(1 + 0.01 * a[-1, 10] + 0.05 * 8)
+    assert r[-1] == pytest.approx(1.01)
+    assert r.sum() == pytest.approx(1 + 0.01 * a[-1, 10])
     assert not a[:-1, 1].any()
     assert a[-1, 4] and a[-1, 1] and a[-1, n.FIRST_WIN] and not a[-1, 6]
     assert a[-1, n.STAKE] == d["stake"]

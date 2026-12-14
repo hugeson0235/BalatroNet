@@ -46,7 +46,6 @@ def evaluate(
         env = n.Batch(seeds.tolist(), games[offset : offset + b], threads=threads, auto=False)
         obs = rows(env.observe())
         live = np.ones(b, bool)
-        paid_antes = np.zeros(b, dtype=np.int64)
         step = np.zeros(b, dtype=np.uint64)
         next_game = offset + b
         while live.any():
@@ -64,10 +63,9 @@ def evaluate(
                     int(i): env.describe(int(i), int(choices[i])) for i in np.flatnonzero(live)
                 }
             obs = rows(env.step(choices.tolist()))
-            ante_credit = credited_ante(obs).astype(bool)
-            paid_antes += ante_credit
             step += 1
             if trace is not None:
+                ante_credit = credited_ante(obs)
                 for i, item in descriptions.items():
                     trace(
                         dict(
@@ -78,7 +76,6 @@ def evaluate(
                             objective=objective,
                             reward=total(
                                 int(obs[i, n.CREDITED_BLIND]),
-                                int(ante_credit[i]),
                                 int(obs[i, n.FIRST_WIN]),
                             ),
                             credited_ante=bool(ante_credit[i]),
@@ -100,8 +97,8 @@ def evaluate(
                     "game": list(games[ids[i]]),
                     "won": bool(r[4]),
                     "credited_blinds": int(r[n.PAID_COUNT]),
-                    "credited_antes": int(paid_antes[i]),
-                    "reward": total(int(r[n.PAID_COUNT]), int(paid_antes[i]), int(r[4])),
+                    "credited_antes": int(r[11]),
+                    "reward": total(int(r[n.PAID_COUNT]), int(r[4])),
                     "ante": int(r[3]),
                     "blinds": int(r[2]),
                     "bosses": int(r[14]),
@@ -123,7 +120,6 @@ def evaluate(
                 ids[selected] = np.arange(next_game, stop)
                 seeds[selected] = np.arange(start + next_game, start + stop, dtype=np.uint64)
                 step[selected] = 0
-                paid_antes[selected] = 0
                 live[selected] = True
                 fresh = env.refill(
                     selected.tolist(), seeds[selected].tolist(), games[next_game:stop]

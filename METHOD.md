@@ -4,7 +4,7 @@ Each model learns from the actions it samples in [Jackdaw](https://github.com/Ty
 
 ## First clears and victory
 
-Each run keeps a set of cleared (ante number, blind slot) pairs. The slot is Small, Big or Boss, taken from the state just before the clear. A first clear earns 0.01. If the slot is Boss, that clear also completes the ante and earns 0.05. A first win adds 1.00 on the same action. The winning move receives all applicable payments before the episode ends.
+Each run keeps a set of cleared (ante number, blind slot) pairs. The slot is Small, Big or Boss, taken from the state just before the clear. Each first clear earns 0.01. A first win adds 1.00 on the same action. We track completed antes for reporting only.
 
 A skip leaves the slot available. Revisiting the same ante with Hieroglyph or Petroglyph preserves the set, even if the boss changes. A fresh game starts with an empty set.
 
@@ -12,13 +12,13 @@ A skip leaves the slot available. Revisiting the same ante with Hieroglyph or Pe
 |---|---:|
 | Clear Small on Ante 2 for the first time | 0.01 |
 | Skip Big | 0 |
-| Beat the Ante 2 boss | 0.06 |
+| Beat the Ante 2 boss | 0.01 |
 | Play Ante 2 Small again after Hieroglyph | 0 |
 | Clear the previously skipped Big on Ante 2 | 0.01 |
 | Clear another boss at the same ante number | 0 |
-| Beat the Ante 8 boss for the first win | 1.06 |
+| Beat the Ante 8 boss for the first win | 1.01 |
 
-The simulator uses `end_on_win=True` in training, evaluation and replay. On a win the training slot records the completed game and resets to a new deal. No decisions are spent on endless play. The [voucher test](tests/test_rewards.py) checks 20 clears including six repeats. Its 14 credited blinds and four credited antes yield $14(0.01) + 4(0.05) = 0.34$. The [victory test](tests/test_curriculum.py) checks the final reward, the next stake and the fresh game state after a reset.
+The simulator uses `end_on_win=True` in training, evaluation and replay. On a win the training slot records the completed game and resets to a new deal. No decisions are spent on endless play. The [voucher test](tests/test_rewards.py) checks 20 clears including six repeats. Its 14 distinct blinds earn $14(0.01) = 0.14$. The [victory test](tests/test_curriculum.py) checks the final reward, the next stake and the fresh game state after a reset.
 
 ## White-to-Gold curriculum
 
@@ -45,6 +45,8 @@ The state has fixed-size slots for 12 hand cards, six Jokers, three consumables,
 ## How one move is sampled
 
 Jackdaw's flat Gym interface ordinarily samples up to 200 card combinations per action type and entity, and 500 moves overall. We read its public vanilla action mask and use `GymEnv.step_factored`, which can execute any move that Jackdaw offers before that sampling.
+
+The policy can swap cards and sort the hand by rank or suit. Jackdaw scores played cards in hand order. For example, a level-one Pair of tens with a Mult Card followed by a Glass Card scores $30(2+4)\times 2=360$. Reversing the cards scores $30(2\times 2+4)=240$. The policy learns when to reorder cards through play.
 
 1. Compute a vector of 23 scores from the visible state. Mask out only unavailable action types. Apply a softmax and sample a type, such as playing, discarding, shopping or reordering.
 2. Enumerate all valid targets for that type. Depending on the type, the target can be an item, a subset of hand cards, both or neither. Respect mandatory selections and item-specific legality from Jackdaw. Give an action that needs no target a single empty alternative.

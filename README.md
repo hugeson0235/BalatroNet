@@ -9,10 +9,9 @@ BalatroNet trains a policy to play Balatro using PPO-Clip and generalized advant
 | First occurrence in a run | Reward |
 |---|---:|
 | Clear a Small, Big or Boss Blind at a given Ante | +0.01 |
-| Complete an Ante by clearing its Boss Blind | +0.05 |
 | Win the run | +1.00 |
 
-Rewards stack. A new Boss Blind pays **0.06**, or **1.06** on the winning clear. Clearing all 24 Blinds through Ante 8 earns **1.64** in total.
+A Boss Blind pays the same **0.01** as any other Blind. The win bonus brings the winning clear to **1.01**. Clearing all 24 Blinds through Ante 8 earns **1.24** in total.
 
 Skipping a Blind earns zero. Hieroglyph and Petroglyph preserve the record of cleared slots, even if the boss changes. With `end_on_win=True`, the winning move earns its full reward and ends the game immediately. The next decision in that training slot starts a fresh game.
 
@@ -30,7 +29,7 @@ python -m pip install .
 python -c 'import torch; print(torch.cuda.get_device_name(0))'
 ```
 
-Start with an empty output directory. The trainer saves after the first update and every 16 updates thereafter.
+Start with an empty output directory. Checkpoints trained with the old Ante bonus are incompatible with this reward. The trainer saves after the first update and every 16 updates thereafter.
 
 ```bash
 python -u -m barlatro.pair --size large --device cuda --out runs/large

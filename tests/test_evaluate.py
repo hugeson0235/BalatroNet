@@ -51,21 +51,22 @@ def evaluate_fixture(monkeypatch, filename):
     return result, trace
 
 
-def test_voucher_game_counts_only_paid_antes(monkeypatch):
+def test_voucher_game_counts_antes_without_an_extra_reward(monkeypatch):
     result, trace = evaluate_fixture(monkeypatch, "vouchers.json")
     assert result["bosses"] == 6
     assert result["credited_antes"] == 4
     assert result["credited_blinds"] == 14
-    assert result["reward"] == 0.34
+    assert result["reward"] == 0.14
     assert sum(step["reward"] for step in trace) == pytest.approx(result["reward"])
-    assert [step["reward"] for step in trace if step["credited_ante"]] == [0.06] * 4
+    assert [step["reward"] for step in trace if step["credited_ante"]] == [0.01] * 4
 
 
 def test_winning_trace_ends_at_victory(monkeypatch, tmp_path):
     result, trace = evaluate_fixture(monkeypatch, "ante8.json")
     assert result["won"] and not result["truncated"]
     assert result["steps"] == len(trace)
-    assert trace[-1]["first_win"] and trace[-1]["done"] and trace[-1]["reward"] == 1.06
+    assert trace[-1]["first_win"] and trace[-1]["done"] and trace[-1]["reward"] == 1.01
+    assert result["reward"] == pytest.approx(1 + 0.01 * result["credited_blinds"])
     assert sum(step["reward"] for step in trace) == pytest.approx(result["reward"])
     pytest.importorskip("jackdaw._core")
     from barlatro.replay import verify

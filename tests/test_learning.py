@@ -42,12 +42,12 @@ def test_ragged_probability_and_gradient():
 
 
 def test_gae_stops_at_both_win_and_loss():
-    rewards = np.array([[0.01, 0], [1.06, 0], [0.06, 0.01]], np.float32)
+    rewards = np.array([[0.01, 0], [1.01, 0], [0.01, 0.01]], np.float32)
     done = np.array([[0, 0], [1, 1], [0, 0]], np.float32)
     value = np.zeros((4, 2), np.float32)
     value[-1] = [3, 4]
     a = advantages(rewards, done, value, 1.0)
-    np.testing.assert_allclose(a, [[1.07, 0], [1.06, 0], [3.06, 4.01]])
+    np.testing.assert_allclose(a, [[1.02, 0], [1.01, 0], [3.01, 4.01]])
 
 
 def test_fresh_and_exact_resume(tmp_path):

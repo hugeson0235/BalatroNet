@@ -23,7 +23,7 @@ RULES = {
     "max_free_moves": None,
     "credit": "once_per_ante_number_and_blind_slot_through_first_win",
     "blind_reward": rewards.BLIND / 100,
-    "ante_reward": rewards.ANTE / 100,
+    "ante_reward": 0.0,
     "win_bonus": rewards.WIN / 100,
     "post_victory_reward": 0.0,
     "curriculum": "bernstein_degree_7",

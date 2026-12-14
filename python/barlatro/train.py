@@ -60,10 +60,8 @@ class Settings:
 
 
 def reward_events(metadata):
-    """Stack the blind, ante and victory payments on the transition that earned them."""
-    return total(
-        metadata[..., n.CREDITED_BLIND], credited_ante(metadata), metadata[..., n.FIRST_WIN]
-    )
+    """Pay first Blind clears and the first victory on the transition that earned them."""
+    return total(metadata[..., n.CREDITED_BLIND], metadata[..., n.FIRST_WIN])
 
 
 def advantages(reward, done, value, lam, discount=1.0):
