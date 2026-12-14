@@ -2,7 +2,7 @@
 
 BalatroNet learns to win games in [Jackdaw](https://github.com/TylerFlar/jackdaw-balatro/tree/8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975) with PPO-Clip and generalized advantage estimation (GAE). This branch trains a **1,102,680-parameter Transformer** across all 15 decks and eight stakes.
 
-[Start on KCloud 15](KCLOUD15.md) · [Training method](METHOD.md) · [Model](python/barlatro/transformer.py) · [Tests](tests) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Start on KCloud 15](KCLOUD15.md) · [Colab notebook](https://colab.research.google.com/github/hugeson0235/BalatroNet/blob/Transformer/notebooks/train.ipynb) · [Training method](METHOD.md) · [Model](python/barlatro/transformer.py) · [Tests](tests) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## What the model sees
 
